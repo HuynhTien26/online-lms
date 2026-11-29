@@ -1,4 +1,4 @@
-﻿@implements IDisposable
+@implements IDisposable
 @using QL_Thi_Trac_Nghiem.Web.Services
 @inject PhienDangNhapService PhienDN
 @inject NavigationManager NavManager
@@ -11,34 +11,102 @@
 
 <input type="checkbox" title="Navigation menu" class="navbar-toggler" />
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column d-flex flex-column gap-2 p-3">
+<div class="nav-scrollable">
+    <nav class="nav flex-column">
+        <!-- Menu chung -->
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+            </NavLink>
+        </div>
+
+        <!-- Menu phân quyền Giáo viên (và Admin) -->
+        @if (PhienDN.DaDangNhap && (PhienDN.LaGiaoVien || PhienDN.LaAdmin))
+        {
+            <hr class="text-white-50 mx-3 my-2" />
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="giao-vien">
+                    <span class="bi bi-person-badge-fill" aria-hidden="true"></span> Khu vực Giáo viên
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="mon-hoc">
+                    <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Quản lý Môn học
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="ky-thi">
+                    <span class="bi bi-calendar-event-fill" aria-hidden="true"></span> Quản lý Kỳ thi
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="ma-tran-de">
+                    <span class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></span> Ma trận Đề thi
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="tao-de-thi">
+                    <span class="bi bi-file-earmark-plus-fill" aria-hidden="true"></span> Tạo Đề thi
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="quan-ly-de-thi">
+                    <span class="bi bi-journal-text" aria-hidden="true"></span> Quản lý Đề thi
+                </NavLink>
+            </div>
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="bao-cao-diem">
+                    <span class="bi bi-bar-chart-line-fill" aria-hidden="true"></span> Báo cáo điểm
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="ngan-hang-cau-hoi">
+                    <span class="bi bi-question-circle-fill" aria-hidden="true"></span> Ngân hàng Câu hỏi
+                </NavLink>
+            </div>
+        }
+
+        <!-- Menu phân quyền Admin -->
         @if (PhienDN.DaDangNhap && PhienDN.LaAdmin)
         {
-            <button type="button" class="btn btn-light fw-semibold" @onclick="MoQuanLyNhanSu">
-                Quản lý Nhân sự
-            </button>
+            <hr class="text-white-50 mx-3 my-2" />
 
-            <button type="button" class="btn btn-light fw-semibold" @onclick="MoQuanLyHeThong">
-                Quản lý Hệ thống
-            </button>
-
-            <button type="button" class="btn btn-light fw-semibold" @onclick="DangXuat">
-                Đăng xuất
-            </button>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="admin-nhan-su">
+                    <span class="bi bi-people-fill" aria-hidden="true"></span> Quản lý Nhân sự
+                </NavLink>
+            </div>
         }
+
+        <!-- Menu phân quyền Sinh viên -->
+        @if (PhienDN.DaDangNhap && PhienDN.LaSinhVien)
+        {
+            <hr class="text-white-50 mx-3 my-2" />
+
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="sinh-vien">
+                    <span class="bi bi-pencil-square" aria-hidden="true"></span> Khu vực Sinh viên
+                </NavLink>
+            </div>
+        }
+
+        <!-- Nút Đăng xuất chung khi đã đăng nhập -->
         @if (PhienDN.DaDangNhap)
         {
-            <button type="button" class="btn btn-outline-light fw-semibold" @onclick="MoDoiMatKhau">
-                Đổi mật khẩu
-            </button>
+            <hr class="text-white-50 mx-3 my-2" />
 
-            @if (!PhienDN.LaAdmin)
-            {
-                <button type="button" class="btn btn-light fw-semibold" @onclick="DangXuat">
+            <div class="nav-item px-3 mt-1">
+                <button type="button" class="btn btn-light fw-semibold w-100" @onclick="DangXuat">
                     Đăng xuất
                 </button>
-            }
+            </div>
         }
     </nav>
 </div>
@@ -53,10 +121,6 @@
     {
         InvokeAsync(StateHasChanged);
     }
-
-    private void MoQuanLyNhanSu() => NavManager.NavigateTo("/admin-nhan-su");
-    private void MoQuanLyHeThong() => NavManager.NavigateTo("/giao-vien");
-    private void MoDoiMatKhau() => NavManager.NavigateTo("/doi-mat-khau");
 
     private void DangXuat()
     {

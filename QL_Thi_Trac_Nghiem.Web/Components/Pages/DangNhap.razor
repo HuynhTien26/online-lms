@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @page "/dang-nhap"
 @rendermode InteractiveServer
 @using QL_Thi_Trac_Nghiem.BUS
@@ -111,9 +111,21 @@
     private string thongBaoDoiMK = string.Empty;
     private bool doiMKThanhCong = false;
 
+    protected override void OnInitialized()
+    {
+        if (!PhienDN.DaDangNhap) return;
+
+        if (PhienDN.LaAdmin)
+            NavManager.NavigateTo("/admin-nhan-su");
+        else if (PhienDN.LaGiaoVien)
+            NavManager.NavigateTo("/giao-vien");
+        else if (PhienDN.LaSinhVien)
+            NavManager.NavigateTo("/sinh-vien");
+    }
+
     private void XuLyPhimEnter(KeyboardEventArgs e)
     {
-        if (e.Key == "Enter")
+        if (e.Key == "Enter" && !hienThiDoiMatKhau)
         {
             XuLyDangNhap();
         }
@@ -153,7 +165,7 @@
             }
             else
             {
-                thongBaoLoi = $"Tài khoản hoặc mật khẩu không chính xác! (Quyền trả về: '{loaiTaiKhoan}')";
+                thongBaoLoi = "Tài khoản hoặc mật khẩu không chính xác!";
             }
         }
         catch (Exception ex)
@@ -206,10 +218,7 @@
             {
                 taiKhoan = tk;
                 matKhau = string.Empty;
-                matKhauHienTai = string.Empty;
-                matKhauMoi = string.Empty;
-                xacNhanMatKhau = string.Empty;
-                hienThiDoiMatKhau = false;
+                DongKhungDoiMatKhau();
                 thongBaoLoi = "Đổi mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.";
             }
         }
@@ -228,5 +237,3 @@
         hienThiDoiMatKhau = false;
     }
 }
-
-

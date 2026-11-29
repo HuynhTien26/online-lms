@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Data.SqlClient;
 using QL_Thi_Trac_Nghiem.DAO;
 using QL_Thi_Trac_Nghiem.DTO;
 
@@ -70,6 +71,8 @@ namespace QL_Thi_Trac_Nghiem.BUS
         public List<MonDTO> LayDanhSachMon() => dao.GetAllMon();
         public List<LopDTO> LayDanhSachLop() => dao.GetAllLop();
 
+        
+
         // ================= PHẦN GIÁO VIÊN =================
         public List<GiangVienDTO> DocDSGV()
         {
@@ -80,22 +83,19 @@ namespace QL_Thi_Trac_Nghiem.BUS
         public void ThemGiaoVien(GiangVienDTO gv)
         {
             dao.ThemGiaoVien(gv);
-            dao.TaoTaiKhoanMacDinh(gv.MaGV, $"{gv.HoLot} {gv.Ten}".Trim(), "GV", "123456");
-            DocDSGV().Add(gv);
+            dsgv = dao.DocDSGV();
         }
 
         public void CapNhatGiaoVien(string maCu, GiangVienDTO gvMoi)
         {
             dao.CapNhatGiaoVien(maCu, gvMoi);
-            var list = DocDSGV();
-            int index = list.FindIndex(x => x.MaGV == maCu);
-            if (index != -1) list[index] = gvMoi;
+            dsgv = dao.DocDSGV();
         }
 
         public void XoaGiaoVien(string maGV)
         {
             dao.XoaGiaoVien(maGV);
-            DocDSGV().RemoveAll(x => x.MaGV == maGV);
+            dsgv = dao.DocDSGV();
         }
 
         public bool KiemTraTrungMaGV(string maGV)
@@ -112,15 +112,10 @@ namespace QL_Thi_Trac_Nghiem.BUS
         public List<GiangVienDTO> TimKiemGV(string tuKhoa)
         {
             var listGV = DocDSGV();
-            List<GiangVienDTO> kq = new List<GiangVienDTO>();
-            foreach (GiangVienDTO gv in listGV)
-            {
-                if (gv.MaGV.Contains(tuKhoa) || gv.Ten.ToLower().Contains(tuKhoa.ToLower()))
-                {
-                    kq.Add(gv);
-                }
-            }
-            return kq;
+            string key = (tuKhoa ?? "").Trim();
+            return listGV.FindAll(gv =>
+                gv.MaGV.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                gv.Ten.Contains(key, StringComparison.OrdinalIgnoreCase));
         }
 
         public List<GiangVienDTO> LocGiaoVien(string ma, string ho, string ten, string gioiTinh, string khoa)
@@ -143,7 +138,11 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 (string.IsNullOrEmpty(namHoc) || namHoc == "Tất cả" || x.NamHoc.Equals(namHoc, StringComparison.OrdinalIgnoreCase))
             );
         }
-
+        public int DemSoCauHoiDongGopCuaGV(string maGV, string hocKy = "Tất cả", string namHoc = "Tất cả")
+        {
+            if (string.IsNullOrWhiteSpace(maGV)) return 0;
+            return dao.DemSoCauHoiDongGopCuaGV(maGV.Trim(), hocKy ?? "Tất cả", namHoc ?? "Tất cả");
+        }
         // ================= PHẦN SINH VIÊN =================
         public List<SinhVienDTO> DocDSSV()
         {
@@ -154,22 +153,19 @@ namespace QL_Thi_Trac_Nghiem.BUS
         public void ThemSinhVien(SinhVienDTO sv)
         {
             dao.ThemSinhVien(sv);
-            dao.TaoTaiKhoanMacDinh(sv.MaSV, $"{sv.HoLot} {sv.Ten}".Trim(), "SV", "123456");
-            DocDSSV().Add(sv);
+            dssv = dao.DocDSSV();
         }
 
         public void CapNhatSinhVien(string maCu, SinhVienDTO svMoi)
         {
             dao.CapNhatSinhVien(maCu, svMoi);
-            var list = DocDSSV();
-            int index = list.FindIndex(x => x.MaSV == maCu);
-            if (index != -1) list[index] = svMoi;
+            dssv = dao.DocDSSV();
         }
 
         public void XoaSinhVien(string maSV)
         {
             dao.XoaSinhVien(maSV);
-            DocDSSV().RemoveAll(x => x.MaSV == maSV);
+            dssv = dao.DocDSSV();
         }
 
         public bool KiemTraTrungMaSV(string maSV)
@@ -186,15 +182,10 @@ namespace QL_Thi_Trac_Nghiem.BUS
         public List<SinhVienDTO> TimKiemSV(string tuKhoa)
         {
             var listSV = DocDSSV();
-            List<SinhVienDTO> kq = new List<SinhVienDTO>();
-            foreach (SinhVienDTO sv in listSV)
-            {
-                if (sv.MaSV.Contains(tuKhoa) || sv.Ten.ToLower().Contains(tuKhoa.ToLower()))
-                {
-                    kq.Add(sv);
-                }
-            }
-            return kq;
+            string key = (tuKhoa ?? "").Trim();
+            return listSV.FindAll(sv =>
+                sv.MaSV.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                sv.Ten.Contains(key, StringComparison.OrdinalIgnoreCase));
         }
 
         public List<SinhVienDTO> LocSinhVien(string ma, string ho, string ten, string gioiTinh, string khoa, string lop)
@@ -217,6 +208,149 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 (string.IsNullOrEmpty(hocKy) || hocKy == "Tất cả" || x.HocKy.Equals(hocKy, StringComparison.OrdinalIgnoreCase)) &&
                 (string.IsNullOrEmpty(namHoc) || namHoc == "Tất cả" || x.NamHoc.Equals(namHoc, StringComparison.OrdinalIgnoreCase))
             );
+        }
+
+        public SinhVienDTO? LayThongTinSinhVien(string maSV)
+        {
+            if (string.IsNullOrWhiteSpace(maSV)) return null;
+            string key = maSV.Trim();
+            return DocDSSV().Find(x => string.Equals(x.MaSV?.Trim(), key, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public record KetQuaTienDoSinhVien(
+            List<TienDoHocTapDTO> DanhSach,
+            int TongTinChiDat,
+            double DiemTrungBinh,
+            string DiemTrungBinhText
+        );
+
+        public static string TinhDiemChu(double diemH10)
+        {
+            if (diemH10 >= 8.5) return "A";
+            if (diemH10 >= 7.0) return "B";
+            if (diemH10 >= 5.5) return "C";
+            if (diemH10 >= 4.0) return "D";
+            return "F";
+        }
+
+        public static string TinhKetQuaMon(double diemH10) => diemH10 >= 4.0 ? "Đạt" : "Rớt";
+
+        public void LamMoiCacheNhanSu()
+        {
+            dsgv = null;
+            dssv = null;
+        }
+
+        public KetQuaTienDoSinhVien TinhTienDoHocTapSinhVien(string maSV, string hocKy = "Tất cả", string namHoc = "Tất cả")
+        {
+            List<TienDoHocTapDTO> kqht = LayKetQuaHocTap(maSV, hocKy, namHoc) ?? new List<TienDoHocTapDTO>();
+            double tongDiem = 0;
+            int tongTinChiDat = 0;
+            int soMonDaThi = 0;
+
+            foreach (var kq in kqht)
+            {
+                if (kq.DiemThi >= 4.0)
+                    tongTinChiDat += kq.TinChi;
+
+                tongDiem += kq.DiemThi;
+                soMonDaThi++;
+            }
+
+            double diemTB = soMonDaThi > 0 ? Math.Round(tongDiem / soMonDaThi, 2) : 0;
+            return new KetQuaTienDoSinhVien(
+                kqht,
+                tongTinChiDat,
+                diemTB,
+                soMonDaThi > 0 ? diemTB.ToString() : "0"
+            );
+        }
+
+        // ================= CRUD KHOA & LỚP QUA TẦNG BUS =================
+        public (bool ok, string msg) ThemKhoaAnToan(string maKhoa, string tenKhoa)
+        {
+            string ma = (maKhoa ?? "").Trim().ToUpperInvariant();
+            string ten = (tenKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma) || string.IsNullOrWhiteSpace(ten))
+                return (false, "Vui lòng nhập đầy đủ Mã khoa và Tên khoa!");
+
+            if (dao.CheckTonTaiKhoa(ma))
+                return (false, $"Mã khoa '{ma}' đã tồn tại trong hệ thống!");
+
+            bool ok = dao.InsertKhoa(new KhoaDTO { MaKhoa = ma, TenKhoa = ten });
+            if (ok) DocDSKhoa();
+            return (ok, ok ? "Thêm khoa thành công!" : "Thêm khoa thất bại.");
+        }
+
+        public (bool ok, string msg) CapNhatKhoaAnToan(string maKhoa, string tenKhoa)
+        {
+            string ma = (maKhoa ?? "").Trim();
+            string ten = (tenKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma) || string.IsNullOrWhiteSpace(ten))
+                return (false, "Vui lòng chọn khoa và nhập Tên khoa!");
+
+            bool ok = dao.UpdateKhoa(new KhoaDTO { MaKhoa = ma, TenKhoa = ten });
+            if (ok) DocDSKhoa();
+            return (ok, ok ? "Cập nhật khoa thành công!" : "Cập nhật khoa thất bại.");
+        }
+
+        public (bool ok, string msg) XoaKhoaAnToan(string maKhoa)
+        {
+            string ma = (maKhoa ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng chọn khoa cần xóa!");
+
+            if (dao.KhoaDangDuocSuDung(ma))
+                return (false, $"Không thể xóa khoa '{ma}' vì đang có giảng viên, sinh viên, lớp hoặc môn học thuộc khoa này!");
+
+            bool ok = dao.DeleteKhoa(ma);
+            if (ok) DocDSKhoa();
+            return (ok, ok ? "Đã xóa khoa thành công!" : "Xóa khoa thất bại.");
+        }
+
+        public (bool ok, string msg) ThemLopAnToan(string maLop, string maKhoa)
+        {
+            string ma = (maLop ?? "").Trim().ToUpperInvariant();
+            string khoa = (maKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng nhập Mã lớp!");
+
+            if (dao.CheckTonTaiLop(ma))
+                return (false, $"Mã lớp '{ma}' đã tồn tại trong hệ thống!");
+
+            bool ok = dao.InsertLop(new LopDTO { MaLop = ma, TenLop = ma, MaKhoa = khoa });
+            if (ok) DocDSLop();
+            return (ok, ok ? "Thêm lớp thành công!" : "Thêm lớp thất bại.");
+        }
+
+        public (bool ok, string msg) CapNhatLopAnToan(string maLop, string maKhoa)
+        {
+            string ma = (maLop ?? "").Trim();
+            string khoa = (maKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng chọn lớp cần cập nhật!");
+
+            bool ok = dao.UpdateLop(new LopDTO { MaLop = ma, TenLop = ma, MaKhoa = khoa });
+            if (ok) DocDSLop();
+            return (ok, ok ? "Cập nhật lớp thành công!" : "Cập nhật lớp thất bại.");
+        }
+
+        public (bool ok, string msg) XoaLopAnToan(string maLop)
+        {
+            string ma = (maLop ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng chọn lớp cần xóa!");
+
+            if (dao.LopDangDuocSuDung(ma))
+                return (false, $"Không thể xóa lớp '{ma}' vì đang có sinh viên thuộc lớp này!");
+
+            bool ok = dao.DeleteLop(ma);
+            if (ok) DocDSLop();
+            return (ok, ok ? "Đã xóa lớp thành công!" : "Xóa lớp thất bại.");
         }
     }
 }

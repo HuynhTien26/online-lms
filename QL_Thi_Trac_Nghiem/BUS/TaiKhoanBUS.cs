@@ -6,9 +6,10 @@ namespace QL_Thi_Trac_Nghiem.BUS
     {
         public string KiemTraDangNhap(string taiKhoan, string matKhau)
         {
+            // Ở tầng GUI ta đã kiểm tra rỗng rồi, 
+            // nên tầng BUS chỉ việc gọi thẳng xuống DAO để lấy kết quả
             return TaiKhoanDAO.Instance.KiemTraDangNhap(taiKhoan, matKhau);
         }
-
         public bool DoiMatKhau(string tenDangNhap, string matKhauCu, string matKhauMoi, out string thongBao)
         {
             tenDangNhap = tenDangNhap?.Trim() ?? "";

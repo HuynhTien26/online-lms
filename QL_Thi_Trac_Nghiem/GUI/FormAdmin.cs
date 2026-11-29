@@ -13,58 +13,293 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private bool dangChonTuBang = false;
         string maDangChon = "";
         private List<KhoaDTO> danhSachKhoaDong = new List<KhoaDTO>();
-
-        // Các ComboBox lọc Học kỳ & Năm học cho 2 Tab Thống kê
-        
+        private Button btnLamMoi = new Button();
 
         public FormAdmin()
         {
             InitializeComponent();
+            KhoiTaoNutLamMoi();
+            ApDungGiaoDienDongBo();
 
             this.Load -= FormAdmin_Load;
             this.Load += FormAdmin_Load;
 
             lsvDanhSach.SelectedIndexChanged -= lsvDanhSach_SelectedIndexChanged;
             lsvDanhSach.SelectedIndexChanged += lsvDanhSach_SelectedIndexChanged;
+        }
 
-            this.MouseDown += FormAdmin_VungTrong_MouseDown;
-            foreach (Control ctrl in this.Controls)
+        private void KhoiTaoNutLamMoi()
+        {
+            btnLamMoi.Name = "btnLamMoi";
+            btnLamMoi.Text = "Làm mới";
+            btnLamMoi.Size = new Size(98, 32);
+            btnLamMoi.UseVisualStyleBackColor = false;
+            btnLamMoi.Click -= btnLamMoi_Click;
+            btnLamMoi.Click += btnLamMoi_Click;
+
+            if (!tabDanhSach.Controls.Contains(btnLamMoi))
             {
-                if (ctrl is Panel || ctrl is GroupBox || ctrl is Label)
+                tabDanhSach.Controls.Add(btnLamMoi);
+            }
+        }
+
+        private void btnLamMoi_Click(object? sender, EventArgs e)
+        {
+            LamSachControl();
+            txtMa.Focus();
+        }
+
+        private void ApDungGiaoDienDongBo()
+        {
+            this.BackColor = System.Drawing.Color.WhiteSmoke;
+            this.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+            this.MinimumSize = new Size(1020, 640);
+
+            void StyleButton(Button? btn, System.Drawing.Color bg, System.Drawing.Color fg, bool bold = true)
+            {
+                if (btn == null) return;
+                btn.BackColor = bg;
+                btn.ForeColor = fg;
+                btn.FlatStyle = FlatStyle.Flat;
+                btn.FlatAppearance.BorderSize = 0;
+                btn.Font = new System.Drawing.Font("Segoe UI", 9F, bold ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular);
+                btn.Cursor = Cursors.Hand;
+            }
+
+            StyleButton(btnThem, System.Drawing.Color.DodgerBlue, System.Drawing.Color.White);
+            StyleButton(btnCapNhat, System.Drawing.Color.SeaGreen, System.Drawing.Color.White);
+            StyleButton(btnXoa, System.Drawing.Color.Firebrick, System.Drawing.Color.White);
+            StyleButton(btnLamMoi, System.Drawing.Color.SlateGray, System.Drawing.Color.White);
+            StyleButton(btnChonNhanSu, System.Drawing.Color.SteelBlue, System.Drawing.Color.White);
+
+            foreach (Control c in GetAllControls(this))
+            {
+                if (c is Button btn && btn != btnThem && btn != btnCapNhat && btn != btnXoa && btn != btnLamMoi && btn != btnChonNhanSu)
                 {
-                    ctrl.MouseDown += FormAdmin_VungTrong_MouseDown;
+                    string t = btn.Text.Trim();
+                    if (t.Contains("Xuất", StringComparison.OrdinalIgnoreCase) || t.Contains("Excel", StringComparison.OrdinalIgnoreCase))
+                        StyleButton(btn, System.Drawing.Color.ForestGreen, System.Drawing.Color.White);
                 }
+                else if (c is ListView lv)
+                {
+                    lv.BackColor = System.Drawing.Color.White;
+                    lv.Font = new System.Drawing.Font("Segoe UI", 9.5F);
+                    lv.FullRowSelect = true;
+                    lv.GridLines = true;
+                    lv.BorderStyle = BorderStyle.FixedSingle;
+                }
+                else if (c is TextBox tb && tb.ReadOnly)
+                {
+                    tb.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
+                    tb.ForeColor = System.Drawing.Color.FromArgb(15, 23, 42);
+                }
+            }
+
+            // --- CỘT 1: THÔNG TIN CƠ BẢN ---
+            label1.Location = new Point(16, 18);
+            txtMa.Location = new Point(88, 15);
+            txtMa.Size = new Size(125, 23);
+            btnChonNhanSu.Location = new Point(219, 15);
+            btnChonNhanSu.Size = new Size(36, 23);
+
+            label2.Location = new Point(16, 52);
+            txtHo.Location = new Point(88, 49);
+            txtHo.Size = new Size(125, 23);
+
+            label3.Location = new Point(222, 52);
+            txtTen.Location = new Point(256, 49);
+            txtTen.Size = new Size(115, 23);
+
+            label7.Location = new Point(16, 86);
+            dtpNgaySinh.Location = new Point(88, 83);
+            dtpNgaySinh.Size = new Size(125, 23);
+
+            label4.Location = new Point(16, 120);
+            rdoNam.Location = new Point(88, 118);
+            rdoNu.Location = new Point(155, 118);
+
+            // --- CỘT 2: VAI TRÒ - KHOA - LỚP ---
+            panel1.Location = new Point(400, 10);
+            panel1.Size = new Size(215, 48);
+            label6.Location = new Point(4, 4);
+            rdoGiaoVien.Location = new Point(4, 24);
+            rdoSinhVien.Location = new Point(98, 24);
+
+            label5.Location = new Point(404, 66);
+            cmbKhoa.Location = new Point(404, 84);
+            cmbKhoa.Size = new Size(205, 23);
+
+            label9.Location = new Point(404, 112);
+            cmbLop.Location = new Point(404, 130);
+            cmbLop.Size = new Size(205, 23);
+
+            // --- CỘT 3: MÔN PHỤ TRÁCH ---
+            label8.Location = new Point(635, 12);
+            clbMon.Location = new Point(635, 32);
+            clbMon.Size = new Size(250, 122);
+            clbMon.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            // --- TAB CONTROL CHÍNH ---
+            tabMain.Location = new Point(12, 166);
+            tabMain.Size = new Size(Math.Max(820, this.ClientSize.Width - 24), Math.Max(420, this.ClientSize.Height - 178));
+            tabMain.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+
+            foreach (TabPage tp in tabMain.TabPages)
+            {
+                tp.BackColor = System.Drawing.Color.White;
+                tp.Padding = new Padding(10);
+            }
+
+            SapXepCacTabBenTrong();
+            tabMain.SizeChanged -= TabMain_SizeChanged_Layout;
+            tabMain.SizeChanged += TabMain_SizeChanged_Layout;
+        }
+
+        private void TabMain_SizeChanged_Layout(object? sender, EventArgs e)
+        {
+            SapXepCacTabBenTrong();
+        }
+
+        private void SapXepCacTabBenTrong()
+        {
+            // 1. Tab Hồ sơ
+            int wDanhSach = Math.Max(400, tabDanhSach.ClientSize.Width);
+            int hDanhSach = Math.Max(220, tabDanhSach.ClientSize.Height);
+            int nutWidth = 98;
+            int gap = 12;
+
+            lsvDanhSach.Location = new Point(10, 10);
+            lsvDanhSach.Size = new Size(Math.Max(480, wDanhSach - nutWidth - gap * 2 - 10), Math.Max(200, hDanhSach - 20));
+            lsvDanhSach.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+
+            int xNut = lsvDanhSach.Right + gap;
+            btnThem.Location = new Point(xNut, 12);
+            btnThem.Size = new Size(nutWidth, 32);
+            btnThem.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            btnCapNhat.Location = new Point(xNut, 52);
+            btnCapNhat.Size = new Size(nutWidth, 32);
+            btnCapNhat.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            btnXoa.Location = new Point(xNut, 92);
+            btnXoa.Size = new Size(nutWidth, 32);
+            btnXoa.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            btnLamMoi.Location = new Point(xNut, 132);
+            btnLamMoi.Size = new Size(nutWidth, 32);
+            btnLamMoi.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            // 2. Tab Tiến độ Sinh viên
+            int wSV = Math.Max(560, tabTienDo.ClientSize.Width);
+            int hSV = Math.Max(260, tabTienDo.ClientSize.Height);
+
+            int col1LabelX = 16;
+            int col1ControlX = 128;
+            int col1Width = 120;
+
+            int col2LabelX = 276;
+            int col2ControlX = 392;
+            int col2Width = 135;
+
+            label11.AutoSize = false;
+            label11.Location = new Point(col1LabelX, 20);
+            label11.Size = new Size(106, 22);
+            label11.TextAlign = ContentAlignment.MiddleLeft;
+
+            txtTongTinChi.Location = new Point(col1ControlX, 18);
+            txtTongTinChi.Size = new Size(col1Width, 24);
+
+            label10.AutoSize = false;
+            label10.Text = "Điểm trung bình:";
+            label10.Location = new Point(col2LabelX, 20);
+            label10.Size = new Size(112, 22);
+            label10.TextAlign = ContentAlignment.MiddleLeft;
+
+            txtDiemTBXepLoai.Location = new Point(col2ControlX, 18);
+            txtDiemTBXepLoai.Size = new Size(col2Width, 24);
+
+            label14.AutoSize = false;
+            label14.Location = new Point(col1LabelX, 56);
+            label14.Size = new Size(106, 22);
+            label14.TextAlign = ContentAlignment.MiddleLeft;
+
+            cboHocKySV.Location = new Point(col1ControlX, 54);
+            cboHocKySV.Size = new Size(col1Width, 23);
+
+            label15.AutoSize = false;
+            label15.Location = new Point(col2LabelX, 56);
+            label15.Size = new Size(112, 22);
+            label15.TextAlign = ContentAlignment.MiddleLeft;
+
+            cboNamHocSV.Location = new Point(col2ControlX, 54);
+            cboNamHocSV.Size = new Size(col2Width, 23);
+
+            lsvKetQuaMonHoc.Location = new Point(16, 92);
+            lsvKetQuaMonHoc.Size = new Size(wSV - 32, Math.Max(150, hSV - 104));
+            lsvKetQuaMonHoc.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+
+            // 3. Tab Thống kê Giáo viên
+            int wGV = Math.Max(500, tabThongKeGV.ClientSize.Width);
+            int hGV = Math.Max(260, tabThongKeGV.ClientSize.Height);
+
+            label12.Location = new Point(16, 22);
+            txtTongSoDe.Location = new Point(138, 18);
+            txtTongSoDe.Size = new Size(115, 24);
+
+            label13.Location = new Point(278, 22);
+            txtTongSoCauHoi.Location = new Point(452, 18);
+            txtTongSoCauHoi.Size = new Size(125, 24);
+
+            label16.Location = new Point(16, 58);
+            cboHocKyGV.Location = new Point(138, 54);
+            cboHocKyGV.Size = new Size(115, 23);
+
+            label17.Location = new Point(278, 58);
+            cboNamHocGV.Location = new Point(452, 54);
+            cboNamHocGV.Size = new Size(125, 23);
+
+            lsvThongKeDeThi.Location = new Point(16, 92);
+            lsvThongKeDeThi.Size = new Size(wGV - 32, Math.Max(150, hGV - 104));
+            lsvThongKeDeThi.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+
+            if (lsvThongKeDeThi.Columns.Count >= 4)
+            {
+                lsvThongKeDeThi.Columns[0].Width = 140;
+                lsvThongKeDeThi.Columns[1].Width = 240;
+                lsvThongKeDeThi.Columns[2].Width = 130;
+                lsvThongKeDeThi.Columns[3].Width = 150;
+            }
+        }
+
+        private static IEnumerable<Control> GetAllControls(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                yield return c;
+                foreach (Control child in GetAllControls(c))
+                    yield return child;
             }
         }
 
         private void FormAdmin_Load(object sender, EventArgs e)
         {
-
-            // 1. Đổi chữ "Thí sinh" -> "Sinh viên"
             rdoSinhVien.Text = "Sinh viên";
 
-            // 2. Nới rộng các cột trên ListView
             if (lsvDanhSach.Columns.Count > 8)
             {
-                lsvDanhSach.Columns[1].Width = 110; // Họ lót
-                lsvDanhSach.Columns[4].Width = 155; // Khoa
-                lsvDanhSach.Columns[5].Width = 150; // Môn
-                lsvDanhSach.Columns[8].Width = 90;  // Vai trò
+                lsvDanhSach.Columns[1].Width = 110;
+                lsvDanhSach.Columns[4].Width = 155;
+                lsvDanhSach.Columns[5].Width = 150;
+                lsvDanhSach.Columns[8].Width = 90;
             }
 
-            // 3. Khởi tạo bộ lọc Học kỳ & Năm học cho Tab Tiến độ SV và Tab Thống kê GV
             KhoiTaoBoLocHocKyVaNamHoc();
-
-            // 4. Nạp dữ liệu động từ SQL
             LoadAllComboBoxDong();
             LoadTatCaNhanSuLenBang();
-
-            
         }
 
         private void KhoiTaoBoLocHocKyVaNamHoc()
         {
-            // 1. Lấy danh sách Học kỳ và Năm học (20xy-20yz) từ bảng Ky_Thi trong SQL Server
             List<string> dsHocKySQL = adminBUS.DocDSHocKy();
             if (dsHocKySQL.Count == 0)
                 dsHocKySQL.AddRange(new[] { "Học kỳ 1", "Học kỳ 2", "Học kỳ 3" });
@@ -75,7 +310,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 dsNamHocSQL.AddRange(new[] { "2024-2025", "2025-2026", "2026-2027" });
             dsNamHocSQL.Insert(0, "Tất cả");
 
-            // 2. Đổ dữ liệu vào ComboBox trên Tab Tiến độ Sinh viên (đã kéo thả)
             if (cboHocKySV != null && cboNamHocSV != null)
             {
                 cboHocKySV.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -88,14 +322,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 cboNamHocSV.Items.AddRange(dsNamHocSQL.ToArray());
                 if (cboNamHocSV.Items.Count > 0) cboNamHocSV.SelectedIndex = 0;
 
-                // Gắn sự kiện khi thay đổi lựa chọn bộ lọc
                 cboHocKySV.SelectedIndexChanged -= CboBoLocSV_SelectedIndexChanged;
                 cboHocKySV.SelectedIndexChanged += CboBoLocSV_SelectedIndexChanged;
                 cboNamHocSV.SelectedIndexChanged -= CboBoLocSV_SelectedIndexChanged;
                 cboNamHocSV.SelectedIndexChanged += CboBoLocSV_SelectedIndexChanged;
             }
 
-            // 3. Đổ dữ liệu vào ComboBox trên Tab Thống kê Giáo viên (đã kéo thả)
             if (cboHocKyGV != null && cboNamHocGV != null)
             {
                 cboHocKyGV.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -108,13 +340,13 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 cboNamHocGV.Items.AddRange(dsNamHocSQL.ToArray());
                 if (cboNamHocGV.Items.Count > 0) cboNamHocGV.SelectedIndex = 0;
 
-                // Gắn sự kiện khi thay đổi lựa chọn bộ lọc
                 cboHocKyGV.SelectedIndexChanged -= CboBoLocGV_SelectedIndexChangedTab3;
                 cboHocKyGV.SelectedIndexChanged += CboBoLocGV_SelectedIndexChangedTab3;
                 cboNamHocGV.SelectedIndexChanged -= CboBoLocGV_SelectedIndexChangedTab3;
                 cboNamHocGV.SelectedIndexChanged += CboBoLocGV_SelectedIndexChangedTab3;
             }
         }
+
         private void CboBoLocSV_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!string.IsNullOrEmpty(maDangChon) && rdoSinhVien.Checked)
@@ -123,11 +355,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void CboBoLocGV_SelectedIndexChangedTab3(object sender, EventArgs e)
         {
-            if (!string.IsNullOrEmpty(maDangChon) && rdoGiaoVien.Checked)
-                HienThiThongKeGiaoVien(maDangChon);
+            string maGV = !string.IsNullOrWhiteSpace(maDangChon) ? maDangChon : txtMa.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(maGV) && rdoGiaoVien.Checked)
+                HienThiThongKeGiaoVien(maGV);
+            else
+                ResetThongKeGiaoVien();
         }
-
-
 
         private void LoadAllComboBoxDong()
         {
@@ -182,19 +415,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void LoadTatCaNhanSuLenBang()
         {
-            AdminBUS.dsgv = null;
-            AdminBUS.dssv = null;
+            adminBUS.LamMoiCacheNhanSu();
 
             List<GiangVienDTO> dsGV = adminBUS.DocDSGV();
             List<SinhVienDTO> dsSV = adminBUS.DocDSSV();
 
             DoDuLieuGopLenListView(dsGV, dsSV);
-        }
-
-        private void FormAdmin_VungTrong_MouseDown(object sender, MouseEventArgs e)
-        {
-            LamSachControl();
-            LoadTatCaNhanSuLenBang();
         }
 
         private void LamSachControl()
@@ -204,9 +430,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtHo.Clear();
             txtTen.Clear();
             txtMa.ReadOnly = false;
-            dtpNgaySinh.Value = DateTime.Now;
+            dtpNgaySinh.Value = DateTime.Today;
             rdoNam.Checked = false;
             rdoNu.Checked = false;
+
             if (cmbKhoa.Items.Count > 0) cmbKhoa.SelectedIndex = -1;
             cmbKhoa.Text = "";
             if (cmbLop.Items.Count > 0) cmbLop.SelectedIndex = -1;
@@ -217,6 +444,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
             {
                 lsvDanhSach.SelectedItems.Clear();
             }
+
+            if (lsvKetQuaMonHoc != null) lsvKetQuaMonHoc.Items.Clear();
+            if (txtTongTinChi != null) txtTongTinChi.Text = "0 tín chỉ";
+            if (txtDiemTBXepLoai != null) txtDiemTBXepLoai.Text = "0";
+
+            ResetThongKeGiaoVien();
         }
 
         private void rdoGiaoVien_CheckedChanged(object sender, EventArgs e)
@@ -225,7 +458,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             if (rdoGiaoVien.Checked)
             {
-                // Giữ nguyên dữ liệu các ô đã nhập, chỉ bật Khoa + Môn và tắt Lớp
                 cmbKhoa.Enabled = true;
                 clbMon.Enabled = true;
 
@@ -249,7 +481,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             if (rdoSinhVien.Checked)
             {
-                // Giữ nguyên dữ liệu các ô đã nhập, chỉ bật Khoa + Lớp và tắt Môn
                 cmbKhoa.Enabled = true;
                 cmbLop.Enabled = true;
 
@@ -433,7 +664,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= NÚT "..." TRA CỨU BẰNG BIẾN STATIC =================
         private void btnChonNhanSu_Click(object sender, EventArgs e)
         {
             FormTraCuu.GVDuocChon = null;
@@ -541,7 +771,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             return cmbLop.Text.Trim();
         }
 
-        // ================= NÚT THÊM (CÓ KIỂM TRA BÁO LỖI TRÙNG MÃ) =================
         private void btnThem_Click(object sender, EventArgs e)
         {
             string ma = txtMa.Text.Trim();
@@ -601,7 +830,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= NÚT CẬP NHẬT =================
         private void btnCapNhat_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrEmpty(maDangChon))
@@ -655,7 +883,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= NÚT XÓA =================
         private void btnXoa_Click(object sender, EventArgs e)
         {
             string ma = txtMa.Text.Trim();
@@ -684,52 +911,63 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= HÀM XỬ LÝ CHO BẢNG PHỤ (MAIN-SUB) KÈM LỌC HỌC KỲ & NĂM HỌC =================
         private void HienThiTienDoTinChiSinhVien(string maSV)
         {
             string hocKy = cboHocKySV.SelectedItem?.ToString() ?? "Tất cả";
             string namHoc = cboNamHocSV.SelectedItem?.ToString() ?? "Tất cả";
 
-            List<TienDoHocTapDTO> kqht = adminBUS.LayKetQuaHocTap(maSV, hocKy, namHoc);
+            var tienDo = adminBUS.TinhTienDoHocTapSinhVien(maSV, hocKy, namHoc);
 
             lsvKetQuaMonHoc.Items.Clear();
-            double tongDiem = 0;
-            int tongTinChiDat = 0;
-            int soMonDaThi = 0;
-
-            foreach (var kq in kqht)
+            foreach (var kq in tienDo.DanhSach)
             {
                 ListViewItem item = new ListViewItem(kq.MaMon);
                 item.SubItems.Add(kq.TenMon);
                 item.SubItems.Add(kq.TinChi.ToString());
                 item.SubItems.Add(kq.DiemThi.ToString());
-
-                string diemChu = TinhDiemChu(kq.DiemThi);
-                item.SubItems.Add(diemChu);
-
-                string ketQua = kq.DiemThi >= 4.0 ? "Đạt" : "Rớt";
-                item.SubItems.Add(ketQua);
+                item.SubItems.Add(AdminBUS.TinhDiemChu(kq.DiemThi));
+                item.SubItems.Add(AdminBUS.TinhKetQuaMon(kq.DiemThi));
 
                 lsvKetQuaMonHoc.Items.Add(item);
-
-                if (kq.DiemThi >= 4.0) tongTinChiDat += kq.TinChi;
-                tongDiem += kq.DiemThi;
-                soMonDaThi++;
             }
 
-            txtTongTinChi.Text = tongTinChiDat.ToString() + " tín chỉ";
-            txtDiemTBXepLoai.Text = soMonDaThi > 0 ? Math.Round(tongDiem / soMonDaThi, 2).ToString() : "0";
+            txtTongTinChi.Text = tienDo.TongTinChiDat.ToString() + " tín chỉ";
+            txtDiemTBXepLoai.Text = tienDo.DiemTrungBinhText;
+        }
+
+        private void ResetThongKeGiaoVien()
+        {
+            lsvThongKeDeThi.Items.Clear();
+            txtTongSoDe.Text = "0 đề";
+            txtTongSoCauHoi.Text = "0 câu";
+        }
+
+        private int DemSoCauHoiDongGopCuaGV(string maGV, string hocKy, string namHoc)
+        {
+            try
+            {
+                return adminBUS.DemSoCauHoiDongGopCuaGV(maGV, hocKy, namHoc);
+            }
+            catch
+            {
+                return 0;
+            }
         }
 
         private void HienThiThongKeGiaoVien(string maGV)
         {
+            if (string.IsNullOrWhiteSpace(maGV))
+            {
+                ResetThongKeGiaoVien();
+                return;
+            }
+
             string hocKy = cboHocKyGV.SelectedItem?.ToString() ?? "Tất cả";
             string namHoc = cboNamHocGV.SelectedItem?.ToString() ?? "Tất cả";
 
             lsvThongKeDeThi.Items.Clear();
-            List<ThongKeDeThiDTO> dstk = adminBUS.LayThongKeGiaoVien(maGV, hocKy, namHoc);
+            List<ThongKeDeThiDTO> dstk = adminBUS.LayThongKeGiaoVien(maGV.Trim(), hocKy, namHoc) ?? new List<ThongKeDeThiDTO>();
 
-            int tongCauHoi = 0;
             foreach (var tk in dstk)
             {
                 ListViewItem item = new ListViewItem(tk.MaDe);
@@ -737,12 +975,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 item.SubItems.Add(tk.SoCauHoi.ToString());
                 item.SubItems.Add(tk.ThoiGian.ToString() + " phút");
                 lsvThongKeDeThi.Items.Add(item);
-
-                tongCauHoi += tk.SoCauHoi;
             }
 
-            txtTongSoDe.Text = dstk.Count.ToString() + " đề";
-            txtTongSoCauHoi.Text = tongCauHoi.ToString() + " câu";
+            int tongCauDongGop = DemSoCauHoiDongGopCuaGV(maGV, hocKy, namHoc);
+
+            txtTongSoDe.Text = $"{dstk.Count} đề";
+            txtTongSoCauHoi.Text = $"{tongCauDongGop} câu";
         }
 
         private string TinhDiemChu(double diemH10)

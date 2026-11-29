@@ -6,7 +6,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
 {
     public partial class FormDangNhap : Form
     {
-        TaiKhoanBUS taiKhoanBUS = new TaiKhoanBUS();
+        private readonly TaiKhoanBUS taiKhoanBUS = new TaiKhoanBUS();
 
         public FormDangNhap()
         {
@@ -17,7 +17,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        private void btnDangNhap_Click(object sender, EventArgs e)
+        private void btnDangNhap_Click(object? sender, EventArgs e)
         {
             string taiKhoan = txtTaiKhoan.Text.Trim();
             string matKhau = txtMatKhau.Text.Trim();
@@ -49,7 +49,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             else if (loaiTaiKhoan == "TS" || loaiTaiKhoan == "SV")
             {
                 MessageBox.Show($"Đăng nhập thành công! Mã thí sinh: {taiKhoan}", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                FormSinhVien frmSV = new FormSinhVien();
+                FormSinhVien frmSV = new FormSinhVien(taiKhoan);
                 this.Hide();
                 frmSV.ShowDialog();
                 this.Show();
@@ -60,7 +60,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        private void btnDoiMatKhau_Click(object sender, EventArgs e)
+        private void btnDoiMatKhau_Click(object? sender, EventArgs e)
         {
             txtTaiKhoanDoiMK.Text = txtTaiKhoan.Text.Trim();
             txtMatKhauHienTai.Clear();
@@ -76,7 +76,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 txtMatKhauHienTai.Focus();
         }
 
-        private void btnXacNhanDoiMK_Click(object sender, EventArgs e)
+        private void btnXacNhanDoiMK_Click(object? sender, EventArgs e)
         {
             string tk = txtTaiKhoanDoiMK.Text.Trim();
             string mkCu = txtMatKhauHienTai.Text.Trim();
@@ -110,7 +110,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        private void btnHuyDoiMK_Click(object sender, EventArgs e)
+        private void btnHuyDoiMK_Click(object? sender, EventArgs e)
         {
             DongKhungDoiMatKhau();
         }

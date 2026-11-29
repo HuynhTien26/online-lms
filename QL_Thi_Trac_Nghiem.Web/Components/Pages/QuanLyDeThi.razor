@@ -1,0 +1,349 @@
+@page "/quan-ly-de-thi"
+@rendermode InteractiveServer
+@using System.Data
+@using System.IO
+@using System.Text
+@using QL_Thi_Trac_Nghiem.BUS
+@using Microsoft.AspNetCore.Components.Web
+@inject IJSRuntime JS
+@using QL_Thi_Trac_Nghiem.Web.Services 
+@inject PhienDangNhapService PhienDN
+@inject NavigationManager NavManager
+
+<PageTitle>Quản lý Đề thi (Web Blazor)</PageTitle>
+
+<div class="container-fluid py-3">
+    <h3 class="text-primary fw-bold mb-3">QUẢN LÝ ĐỀ THI</h3>
+
+    @if (!string.IsNullOrEmpty(thongBao))
+    {
+        <div class="alert @(laLoi ? "alert-danger" : "alert-success") alert-dismissible fade show">
+            @thongBao
+            <button type="button" class="btn-close" @onclick="() => thongBao = string.Empty"></button>
+        </div>
+    }
+
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <input class="form-control" style="max-width: 340px;" @bind="tuKhoa" @bind:event="oninput"
+               @onkeydown="XuLyPhimEnter" placeholder="Tìm theo mã đề, môn học, kỳ thi, GV..." />
+        <button class="btn btn-info text-white" @onclick="TimKiem">Tìm kiếm</button>
+        <button class="btn btn-secondary" @onclick="LamMoi">Làm mới</button>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">
+            <span>Danh sách Đề thi (Click vào 1 dòng để xem chi tiết câu hỏi)</span>
+            <span class="badge bg-light text-dark">Tổng: @dsDeThiHienThi.Count đề</span>
+        </div>
+        <div class="card-body p-0 table-responsive" style="max-height: 340px;">
+            <table class="table table-hover table-bordered mb-0 align-middle">
+                <thead class="table-secondary sticky-top">
+                    <tr>
+                        <th>Mã đề</th>
+                        <th>Kỳ thi</th>
+                        <th>Ma trận</th>
+                        <th>Môn học</th>
+                        <th>Giảng viên</th>
+                        <th class="text-center">Số câu</th>
+                        <th class="text-center">Thời gian (phút)</th>
+                        <th class="text-center" style="width: 190px;">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (dsDeThiHienThi.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-3">Chưa có dữ liệu đề thi.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var de in dsDeThiHienThi)
+                        {
+                            bool isSelected = string.Equals(de.MaDe, selectedMaDe, StringComparison.OrdinalIgnoreCase);
+                            <tr class="@(isSelected ? "table-primary fw-bold" : "")"
+                                style="cursor:pointer" @onclick="() => ChonDeThi(de.MaDe)">
+                                <td>@de.MaDe</td>
+                                <td>@de.MaKT</td>
+                                <td>@de.MaMT</td>
+                                <td>@de.MaMon</td>
+                                <td>@de.MaGV</td>
+                                <td class="text-center">@de.SoLuongCauHoi</td>
+                                <td class="text-center">@de.ThoiGianLamBai</td>
+                                <td class="text-center" @onclick:stopPropagation="true">
+                                    <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                            @onclick="() => ChonDeThi(de.MaDe)">
+                                        Chi tiết
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-success"
+                                            @onclick="() => InDeThi(de.MaDe)">
+                                        In đề thi
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+            <span>
+                Chi tiết câu hỏi của đề (CT_DT)
+                @if (!string.IsNullOrWhiteSpace(selectedMaDe))
+                {
+                    <span> - @selectedMaDe</span>
+                }
+            </span>
+            <span class="badge bg-light text-primary">@dsChiTietDeThi.Count câu hỏi</span>
+        </div>
+        <div class="card-body p-0 table-responsive" style="max-height: 400px;">
+            <table class="table table-bordered table-striped mb-0 align-middle">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th style="width: 120px;">Mã câu hỏi</th>
+                        <th style="width: 150px;">Mức độ</th>
+                        <th>Nội dung</th>
+                        <th style="width: 100px;" class="text-center">Đáp án</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (dsChiTietDeThi.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4" class="text-center text-muted py-3">
+                                @(string.IsNullOrWhiteSpace(selectedMaDe)
+                                    ? "Vui lòng chọn một đề thi ở bảng trên để xem danh sách câu hỏi."
+                                    : $"Đề thi '{selectedMaDe}' chưa có câu hỏi chi tiết.")
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var ct in dsChiTietDeThi)
+                        {
+                            <tr>
+                                <td>@ct.MaCH</td>
+                                <td><span class="badge bg-secondary">@ct.MucDo</span></td>
+                                <td>@ct.NoiDung</td>
+                                <td class="text-center fw-bold text-success">@ct.DapAn</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly ExamConfigBUS _bus = new ExamConfigBUS();
+
+    private List<DeThiItem> dsDeThiGoc = new();
+    private List<DeThiItem> dsDeThiHienThi = new();
+    private List<ChiTietDeThiItem> dsChiTietDeThi = new();
+
+    private string? selectedMaDe;
+    private string tuKhoa = "";
+    private string thongBao = "";
+    private bool laLoi = false;
+
+    protected override void OnInitialized()
+    {
+        if (!PhienDN.DaDangNhap)
+        {
+            NavManager.NavigateTo("/");
+            return;
+        }
+
+        if (!PhienDN.LaGiaoVien && !PhienDN.LaAdmin)
+        {
+            NavManager.NavigateTo("/sinh-vien");
+            return;
+        }
+        TaiDanhSachDeThi();
+    }
+
+    private static string LayGiaTriCot(DataRow row, string tenCot, string macDinh = "")
+    {
+        return row.Table.Columns.Contains(tenCot) && row[tenCot] != DBNull.Value
+            ? row[tenCot]?.ToString()?.Trim() ?? macDinh
+            : macDinh;
+    }
+
+    private void TaiDanhSachDeThi()
+    {
+        try
+        {
+            DataTable dt = _bus.LayDanhSachDeThi() ?? new DataTable();
+            dsDeThiGoc = new List<DeThiItem>();
+
+            foreach (DataRow row in dt.Rows)
+            {
+                dsDeThiGoc.Add(new DeThiItem(
+                    LayGiaTriCot(row, "Ma_De"),
+                    LayGiaTriCot(row, "Ma_KT"),
+                    LayGiaTriCot(row, "Ma_MT"),
+                    LayGiaTriCot(row, "Ma_Mon"),
+                    LayGiaTriCot(row, "Ma_GV"),
+                    LayGiaTriCot(row, "So_Cau_Hoi", "0"),
+                    LayGiaTriCot(row, "Thoi_Gian", "0")
+                ));
+            }
+
+            dsDeThiHienThi = new List<DeThiItem>(dsDeThiGoc);
+
+            if (dsDeThiHienThi.Count > 0)
+            {
+                ChonDeThi(dsDeThiHienThi[0].MaDe);
+            }
+            else
+            {
+                selectedMaDe = null;
+                dsChiTietDeThi.Clear();
+            }
+        }
+        catch (Exception ex)
+        {
+            laLoi = true;
+            thongBao = "Lỗi tải danh sách đề thi: " + ex.Message;
+        }
+    }
+
+    private void ChonDeThi(string maDe)
+    {
+        if (string.IsNullOrWhiteSpace(maDe)) return;
+
+        selectedMaDe = maDe.Trim();
+        dsChiTietDeThi.Clear();
+
+        try
+        {
+            DataTable dtCT = _bus.LayChiTietDeThi(selectedMaDe) ?? new DataTable();
+            foreach (DataRow ct in dtCT.Rows)
+            {
+                dsChiTietDeThi.Add(new ChiTietDeThiItem(
+                    LayGiaTriCot(ct, "Ma_CH"),
+                    LayGiaTriCot(ct, "Muc_Do"),
+                    LayGiaTriCot(ct, "Noi_Dung"),
+                    LayGiaTriCot(ct, "Dap_An_Dung")
+                ));
+            }
+        }
+        catch (Exception ex)
+        {
+            laLoi = true;
+            thongBao = $"Lỗi tải chi tiết đề '{selectedMaDe}': " + ex.Message;
+        }
+    }
+
+    private async Task InDeThi(string maDe)
+    {
+        if (string.IsNullOrWhiteSpace(maDe)) return;
+
+        string cleanMaDe = maDe.Trim();
+        string tempPath = Path.Combine(Path.GetTempPath(), $"{cleanMaDe}_{Guid.NewGuid():N}.txt");
+
+        try
+        {
+            string content = _bus.XuatNoiDungInDeThi(cleanMaDe, tempPath) ?? string.Empty;
+
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                laLoi = true;
+                thongBao = $"Đề thi '{cleanMaDe}' không có nội dung để xuất file!";
+                return;
+            }
+
+            byte[] fileBytes = Encoding.UTF8.GetPreamble()
+                .Concat(Encoding.UTF8.GetBytes(content))
+                .ToArray();
+            string base64 = Convert.ToBase64String(fileBytes);
+            string fileName = $"{cleanMaDe}.txt";
+
+            await JS.InvokeVoidAsync("eval", $@"
+                const link = document.createElement('a');
+                link.href = 'data:text/plain;charset=utf-8;base64,{base64}';
+                link.download = '{fileName}';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            ");
+
+            laLoi = false;
+            thongBao = $"Đã xuất file đề thi '{fileName}' thành công!";
+        }
+        catch (Exception ex)
+        {
+            laLoi = true;
+            thongBao = "Lỗi khi in đề thi: " + ex.Message;
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                try { File.Delete(tempPath); } catch { }
+            }
+        }
+    }
+
+    private void TimKiem()
+    {
+        string key = (tuKhoa ?? "").Trim();
+        if (string.IsNullOrEmpty(key))
+        {
+            dsDeThiHienThi = new List<DeThiItem>(dsDeThiGoc);
+        }
+        else
+        {
+            dsDeThiHienThi = dsDeThiGoc.Where(x =>
+                x.MaDe.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                x.MaKT.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                x.MaMT.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                x.MaMon.Contains(key, StringComparison.OrdinalIgnoreCase) ||
+                x.MaGV.Contains(key, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+
+        if (dsDeThiHienThi.Count > 0)
+        {
+            ChonDeThi(dsDeThiHienThi[0].MaDe);
+            thongBao = "";
+        }
+        else
+        {
+            selectedMaDe = null;
+            dsChiTietDeThi.Clear();
+            laLoi = false;
+            thongBao = "Không tìm thấy đề thi nào phù hợp!";
+        }
+    }
+
+    private void LamMoi()
+    {
+        tuKhoa = "";
+        thongBao = "";
+        TaiDanhSachDeThi();
+    }
+
+    private void XuLyPhimEnter(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") TimKiem();
+    }
+
+    private sealed record DeThiItem(
+        string MaDe,
+        string MaKT,
+        string MaMT,
+        string MaMon,
+        string MaGV,
+        string SoLuongCauHoi,
+        string ThoiGianLamBai);
+
+    private sealed record ChiTietDeThiItem(
+        string MaCH,
+        string MucDo,
+        string NoiDung,
+        string DapAn);
+}

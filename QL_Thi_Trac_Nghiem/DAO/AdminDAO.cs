@@ -40,8 +40,11 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
+                string hoTen = $"{gv.HoLot} {gv.Ten}".Trim();
+                DamBaoTaiKhoanTonTai(conn, gv.MaGV, "GV", string.IsNullOrWhiteSpace(hoTen) ? gv.MaGV : hoTen);
+
                 string query = @"INSERT INTO Giang_Vien (Ma_GV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Ma_Mon) 
-                                 VALUES (@MaGV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @MaMon)";
+                         VALUES (@MaGV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @MaMon)";
                 SqlCommand cmd = new SqlCommand(query, conn);
                 cmd.Parameters.AddWithValue("@MaGV", gv.MaGV);
                 cmd.Parameters.AddWithValue("@HoLot", gv.HoLot);
@@ -87,6 +90,74 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 cmd.ExecuteNonQuery();
             }
         }
+        public int DemSoCauHoiDongGopCuaGV(string maGV, string hocKy = "Tất cả", string namHoc = "Tất cả")
+        {
+            if (string.IsNullOrWhiteSpace(maGV)) return 0;
+
+            string ma = maGV.Trim();
+            bool coLocKy = !string.IsNullOrWhiteSpace(hocKy) && !hocKy.Equals("Tất cả", StringComparison.OrdinalIgnoreCase);
+            bool coLocNam = !string.IsNullOrWhiteSpace(namHoc) && !namHoc.Equals("Tất cả", StringComparison.OrdinalIgnoreCase);
+
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                conn.Open();
+
+                // 1. Đếm trực tiếp theo Ma_GV trong CAU_HOI
+                string sqlDirect = coLocKy || coLocNam
+                    ? @"
+                SELECT COUNT(DISTINCT ch.Ma_CH)
+                FROM CAU_HOI ch
+                INNER JOIN CT_DT ct ON ch.Ma_CH = ct.Ma_CH
+                INNER JOIN De_Thi dt ON ct.Ma_De = dt.Ma_De
+                INNER JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE UPPER(LTRIM(RTRIM(ISNULL(ch.Ma_GV, '')))) = UPPER(@MaGV)
+                  AND (@LocKy = 0 OR LTRIM(RTRIM(ISNULL(kt.Ten_KT, ''))) = @HocKy)
+                  AND (@LocNam = 0 OR LTRIM(RTRIM(ISNULL(kt.Nam_Hoc, ''))) = @NamHoc)"
+                    : @"
+                SELECT COUNT(*)
+                FROM CAU_HOI
+                WHERE UPPER(LTRIM(RTRIM(ISNULL(Ma_GV, '')))) = UPPER(@MaGV)";
+
+                using (SqlCommand cmdDirect = new SqlCommand(sqlDirect, conn))
+                {
+                    cmdDirect.Parameters.AddWithValue("@MaGV", ma);
+                    if (coLocKy || coLocNam)
+                    {
+                        cmdDirect.Parameters.AddWithValue("@LocKy", coLocKy ? 1 : 0);
+                        cmdDirect.Parameters.AddWithValue("@HocKy", (hocKy ?? "").Trim());
+                        cmdDirect.Parameters.AddWithValue("@LocNam", coLocNam ? 1 : 0);
+                        cmdDirect.Parameters.AddWithValue("@NamHoc", (namHoc ?? "").Trim());
+                    }
+
+                    object valDirect = cmdDirect.ExecuteScalar();
+                    int soCau = (valDirect != null && valDirect != DBNull.Value) ? Convert.ToInt32(valDirect) : 0;
+                    if (soCau > 0) return soCau;
+                }
+
+                // 2. Fallback: đếm câu hỏi nằm trong các đề thi do GV này tạo
+                string sqlByDeThiGV = @"
+            SELECT COUNT(DISTINCT ch.Ma_CH)
+            FROM CAU_HOI ch
+            INNER JOIN CT_DT ct ON ch.Ma_CH = ct.Ma_CH
+            INNER JOIN De_Thi dt ON ct.Ma_De = dt.Ma_De
+            LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+            WHERE UPPER(LTRIM(RTRIM(ISNULL(dt.Ma_GV, '')))) = UPPER(@MaGV)
+              AND (@LocKy = 0 OR LTRIM(RTRIM(ISNULL(kt.Ten_KT, ''))) = @HocKy)
+              AND (@LocNam = 0 OR LTRIM(RTRIM(ISNULL(kt.Nam_Hoc, ''))) = @NamHoc)";
+
+                using (SqlCommand cmdFallback = new SqlCommand(sqlByDeThiGV, conn))
+                {
+                    cmdFallback.Parameters.AddWithValue("@MaGV", ma);
+                    cmdFallback.Parameters.AddWithValue("@LocKy", coLocKy ? 1 : 0);
+                    cmdFallback.Parameters.AddWithValue("@HocKy", (hocKy ?? "").Trim());
+                    cmdFallback.Parameters.AddWithValue("@LocNam", coLocNam ? 1 : 0);
+                    cmdFallback.Parameters.AddWithValue("@NamHoc", (namHoc ?? "").Trim());
+
+                    object valFallback = cmdFallback.ExecuteScalar();
+                    return (valFallback != null && valFallback != DBNull.Value) ? Convert.ToInt32(valFallback) : 0;
+                }
+            }
+        }
 
         // ================= PHẦN SINH VIÊN =================
         public List<SinhVienDTO> DocDSSV()
@@ -121,8 +192,11 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
+                string hoTen = $"{sv.HoLot} {sv.Ten}".Trim();
+                DamBaoTaiKhoanTonTai(conn, sv.MaSV, "SV", string.IsNullOrWhiteSpace(hoTen) ? sv.MaSV : hoTen);
+
                 string query = @"INSERT INTO Sinh_Vien (Ma_SV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Lop) 
-                                 VALUES (@MaSV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @Lop)";
+                         VALUES (@MaSV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @Lop)";
                 SqlCommand cmd = new SqlCommand(query, conn);
                 cmd.Parameters.AddWithValue("@MaSV", sv.MaSV);
                 cmd.Parameters.AddWithValue("@HoLot", sv.HoLot);
@@ -267,27 +341,59 @@ namespace QL_Thi_Trac_Nghiem.DAO
             }
             return list;
         }
+        // ================== Kiểm tra tài khoản toaafn tại 
+        private static void DamBaoTaiKhoanTonTai(SqlConnection conn, string tenDangNhap, string loaiTaiKhoan, string hoTen = "", string matKhauMacDinh = "123456")
+        {
+            string ma = (tenDangNhap ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(ma)) return;
+
+            string tenHienThi = string.IsNullOrWhiteSpace(hoTen) ? ma : hoTen.Trim();
+
+            const string sql = @"
+        IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE UPPER(LTRIM(RTRIM(TenDangNhap))) = UPPER(@TenDangNhap))
+        BEGIN
+            INSERT INTO TaiKhoan (TenDangNhap, MatKhau, LoaiTaiKhoan, HoTen)
+            VALUES (@TenDangNhap, @MatKhau, @LoaiTaiKhoan, @HoTen);
+        END";
+
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@TenDangNhap", ma);
+                cmd.Parameters.AddWithValue("@MatKhau", matKhauMacDinh);
+                cmd.Parameters.AddWithValue("@LoaiTaiKhoan", loaiTaiKhoan);
+                cmd.Parameters.AddWithValue("@HoTen", tenHienThi);
+                cmd.ExecuteNonQuery();
+            }
+        }
+
         // THỐNG KÊ ĐỀ THI =======================================================
         public List<ThongKeDeThiDTO> LayThongKeGiaoVien(string maGV)
         {
-            List<ThongKeDeThiDTO> list = new List<ThongKeDeThiDTO>();
+            var list = new List<ThongKeDeThiDTO>();
+            const string sql = @"
+        SELECT dt.Ma_De,
+               ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
+               CASE
+                   WHEN (SELECT COUNT(*) FROM CT_DT ct WHERE ct.Ma_De = dt.Ma_De) > 0
+                       THEN (SELECT COUNT(*) FROM CT_DT ct WHERE ct.Ma_De = dt.Ma_De)
+                   ELSE ISNULL(dt.So_Cau_Hoi, 0)
+               END AS So_Cau_Hoi,
+               ISNULL(dt.Thoi_Gian, 0) AS Thoi_Gian,
+               ISNULL(NULLIF(LTRIM(RTRIM(kt.Ten_KT)), N''), N'Học kỳ 1') AS Hoc_Ky,
+               ISNULL(NULLIF(LTRIM(RTRIM(kt.Nam_Hoc)), ''),
+                   CAST(YEAR(ISNULL(kt.Ngay_Thi, GETDATE())) - 1 AS VARCHAR(4)) + '-' +
+                   CAST(YEAR(ISNULL(kt.Ngay_Thi, GETDATE())) AS VARCHAR(4))
+               ) AS Nam_Hoc
+        FROM De_Thi dt
+        LEFT JOIN Mon m ON LTRIM(RTRIM(dt.Ma_Mon)) = LTRIM(RTRIM(m.Ma_Mon))
+        LEFT JOIN Ky_Thi kt ON LTRIM(RTRIM(dt.Ma_KT)) = LTRIM(RTRIM(kt.Ma_KT))
+        WHERE UPPER(LTRIM(RTRIM(ISNULL(dt.Ma_GV, '')))) = UPPER(LTRIM(RTRIM(@MaGV)))
+        ORDER BY dt.Ma_De DESC";
+
             using (SqlConnection conn = MyConnection.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
-                string sql = @"
-                    SELECT dt.Ma_De, ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon, 
-                           ISNULL(dt.So_Cau_Hoi, 0) AS So_Cau_Hoi, 
-                           ISNULL(dt.Thoi_Gian, 0) AS Thoi_Gian,
-                           ISNULL(kt.Ten_KT, N'Học kỳ 1') AS Hoc_Ky,
-                           ISNULL(kt.Nam_Hoc, 
-                               CAST(YEAR(ISNULL(kt.Ngay_Thi, GETDATE())) - 1 AS VARCHAR(4)) + '-' + 
-                               CAST(YEAR(ISNULL(kt.Ngay_Thi, GETDATE())) AS VARCHAR(4))
-                           ) AS Nam_Hoc
-                    FROM De_Thi dt
-                    LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
-                    LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                    WHERE dt.Ma_GV = @MaGV";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@MaGV", maGV);
+                cmd.Parameters.AddWithValue("@MaGV", (maGV ?? "").Trim());
                 conn.Open();
                 using (SqlDataReader rd = cmd.ExecuteReader())
                 {
@@ -626,28 +732,33 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return list;
         }
 
-        public void TaoTaiKhoanMacDinh(string tenDangNhap, string hoTen, string loaiTaiKhoan, string matKhauMacDinh = "123456")
+        public bool KhoaDangDuocSuDung(string maKhoa)
         {
             using (SqlConnection conn = MyConnection.GetConnection())
             {
+                const string sql = @"
+                    SELECT
+                        (SELECT COUNT(1) FROM Giang_Vien WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Sinh_Vien WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Lop WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Mon WHERE Ma_Khoa = @Ma)";
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                cmd.Parameters.AddWithValue("@Ma", (maKhoa ?? "").Trim());
                 conn.Open();
-                string query = @"
-            IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE TenDangNhap = @TenDangNhap)
-            BEGIN
-                INSERT INTO TaiKhoan (TenDangNhap, MatKhau, HoTen, LoaiTaiKhoan, PhaiDoiMatKhau)
-                VALUES (@TenDangNhap, @MatKhau, @HoTen, @LoaiTaiKhoan, 1);
-            END";
-
-                using (SqlCommand cmd = new SqlCommand(query, conn))
-                {
-                    cmd.Parameters.AddWithValue("@TenDangNhap", tenDangNhap.Trim());
-                    cmd.Parameters.AddWithValue("@MatKhau", matKhauMacDinh);
-                    cmd.Parameters.AddWithValue("@HoTen", hoTen ?? "");
-                    cmd.Parameters.AddWithValue("@LoaiTaiKhoan", loaiTaiKhoan);
-                    cmd.ExecuteNonQuery();
-                }
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
             }
         }
 
+        public bool LopDangDuocSuDung(string maLop)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                const string sql = "SELECT COUNT(1) FROM Sinh_Vien WHERE Lop = @Ma";
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                cmd.Parameters.AddWithValue("@Ma", (maLop ?? "").Trim());
+                conn.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
+        }
     }
 }
