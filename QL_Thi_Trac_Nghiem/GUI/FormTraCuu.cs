@@ -37,6 +37,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             Panel pnlTop = new Panel
             {
                 Dock = DockStyle.Top,
+                Width = 634,   // = ClientSize.Width của form 650px: để ô Search neo phải đúng lề ngay từ đầu
                 Height = 45,
                 Padding = new Padding(10)
             };

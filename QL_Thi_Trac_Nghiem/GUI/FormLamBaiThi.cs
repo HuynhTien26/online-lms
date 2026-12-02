@@ -30,11 +30,19 @@ namespace QL_Thi_Trac_Nghiem.GUI
             InitializeComponent();
         }
 
-        public FormLamBaiThi(string maSV, string maDe, string tenMon, int thoiGianPhut) : this()
+        private string loaiBai = QL_Thi_Trac_Nghiem.DAO.BaiThiDAO.LoaiThi;
+        public bool LaLuyenTap => loaiBai == QL_Thi_Trac_Nghiem.DAO.BaiThiDAO.LoaiLuyenTap;
+
+        public FormLamBaiThi(string maSV, string maDe, string tenMon, int thoiGianPhut, bool luyenTap = false) : this()
         {
             this.maSV = maSV;
             this.maDe = maDe;
             this.tenMon = tenMon;
+            if (luyenTap)
+            {
+                this.loaiBai = QL_Thi_Trac_Nghiem.DAO.BaiThiDAO.LoaiLuyenTap;
+                this.Text = "Luyện tập - " + tenMon;
+            }
             this.thoiGianConLaiGiay = (thoiGianPhut > 0 ? thoiGianPhut : 45) * 60;
             this.KeyPreview = true;
 
@@ -79,7 +87,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             int thoiGianPhut = Math.Max(1, thoiGianConLaiGiay / 60);
             BaiThiDTO baiThiHienTai = baiThiBUS.BatDauHoacTiepTucBaiThi(
                 maSV, maDe, tenMon, thoiGianPhut, dsCauHoi,
-                out thoiGianConLaiGiay, out bool laKhoiPhuc);
+                out thoiGianConLaiGiay, out bool laKhoiPhuc, loaiBai);
 
             maBT = baiThiHienTai.MaBT;
             thoiGianBatDau = baiThiHienTai.ThoiGianBatDau;

@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Các form được dàn layout bằng pixel cố định ở 100% (96 DPI). Để Windows tự phóng to cả form
+         (GDI scaling giữ chữ sắc nét) thay vì chỉ phóng to chữ làm control đè lên nhau ở 150%/200%. -->
+    <ApplicationHighDpiMode>DpiUnawareGdiScaled</ApplicationHighDpiMode>
+    <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
   </PropertyGroup>
 
   <ItemGroup>

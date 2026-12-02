@@ -38,4 +38,23 @@ namespace QL_Thi_Trac_Nghiem.DTO
         public int Q4 { get; set; }
         public int TC => Q1 + Q2 + Q3 + Q4; // Cột Tổng cộng tự động tính (Field không nhập)
     }
+
+    /// <summary>Tài liệu hướng dẫn (PDF / Video) do giảng viên đăng tải, Admin duyệt.</summary>
+    public class TaiLieuDTO
+    {
+        public int MaTL { get; set; }
+        public string TenTL { get; set; } = "";
+        public string MaMon { get; set; } = "";
+        public string TenMon { get; set; } = "";
+        public string NamHoc { get; set; } = "";
+        public string HocKy { get; set; } = "";
+        public string Loai { get; set; } = "";          // PDF | Video
+        public string DuongDan { get; set; } = "";      // tên file đã lưu hoặc link http(s)
+        public string MaGV { get; set; } = "";
+        public string TrangThai { get; set; } = "";
+        public DateTime NgayTai { get; set; }
+
+        public bool LaLink => DuongDan.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                           || DuongDan.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+    }
 }

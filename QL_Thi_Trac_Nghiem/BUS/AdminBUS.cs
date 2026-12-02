@@ -352,5 +352,29 @@ namespace QL_Thi_Trac_Nghiem.BUS
             if (ok) DocDSLop();
             return (ok, ok ? "Đã xóa lớp thành công!" : "Xóa lớp thất bại.");
         }
+
+        // ================= HOÀN THÀNH KHÓA HỌC =================
+        /// <summary>Một khóa học (môn) hoàn thành khi SV thi chính thức đạt ở đủ số học kỳ này.</summary>
+        public const int SoHocKyYeuCau = 3;
+        /// <summary>Điểm tối thiểu ở mỗi học kỳ (lấy điểm cao nhất của SV trong kỳ đó).</summary>
+        public const double DiemDatMoiKy = 5.0;
+
+        public List<KhoaHocDTO> LayTienDoKhoaHoc(string maSV)
+            => string.IsNullOrWhiteSpace(maSV)
+                ? new List<KhoaHocDTO>()
+                : dao.LayTienDoKhoaHoc(maSV, DiemDatMoiKy, SoHocKyYeuCau);
+
+        /// <summary>Trả về (số khóa đã hoàn thành, tổng số khóa) — ví dụ 1/7.</summary>
+        public (int daHoanThanh, int tong) DemKhoaHocHoanThanh(string maSV)
+        {
+            var ds = LayTienDoKhoaHoc(maSV);
+            return (ds.Count(x => x.HoanThanh), ds.Count);
+        }
+
+        public string MoTaKhoaHocHoanThanh(string maSV)
+        {
+            var (xong, tong) = DemKhoaHocHoanThanh(maSV);
+            return $"Đã hoàn thành {xong}/{tong} khóa học";
+        }
     }
 }

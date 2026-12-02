@@ -1,5 +1,9 @@
 ﻿@page "/giao-vien"
+@page "/tai-lieu-huong-dan"
 @rendermode InteractiveServer
+@using System.IO
+@using QL_Thi_Trac_Nghiem.BUS
+@using QL_Thi_Trac_Nghiem.DTO
 @using QL_Thi_Trac_Nghiem.Web.Services
 @inject NavigationManager NavManager
 @inject PhienDangNhapService PhienDN
@@ -16,7 +20,7 @@
     </div>
 
     <div class="row g-3">
-        <div class="col-md-4">
+        <div class="col-md-6 col-xl-3">
             <div class="card shadow-sm h-100">
                 <div class="card-body">
                     <h5 class="card-title fw-bold">Tạo Đề thi mới</h5>
@@ -25,7 +29,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6 col-xl-3">
             <div class="card shadow-sm h-100">
                 <div class="card-body">
                     <h5 class="card-title fw-bold">Quản lý Đề thi</h5>
@@ -34,7 +38,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6 col-xl-3">
             <div class="card shadow-sm h-100">
                 <div class="card-body">
                     <h5 class="card-title fw-bold">Thống kê &amp; Báo cáo Điểm</h5>
@@ -43,22 +47,261 @@
                 </div>
             </div>
         </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title fw-bold">Tài liệu hướng dẫn</h5>
+                    <p class="card-text text-muted">Đăng tải PDF / video hướng dẫn theo môn, năm học, học kỳ. Admin duyệt trước khi sinh viên xem.</p>
+                    <a class="btn btn-info text-white" href="tai-lieu-huong-dan#tai-lieu">Xem phần Tài liệu bên dưới</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== TÀI LIỆU HƯỚNG DẪN (GV đăng tải – Admin duyệt) ===================== -->
+    <hr class="my-4" />
+    <h4 id="tai-lieu" class="text-primary fw-bold mb-3">TÀI LIỆU HƯỚNG DẪN CHO SINH VIÊN</h4>
+
+    @if (!string.IsNullOrEmpty(thongBao))
+    {
+        <div class="alert @(laLoi ? "alert-danger" : "alert-success") alert-dismissible fade show">
+            @thongBao
+            <button type="button" class="btn-close" @onclick="() => thongBao = string.Empty"></button>
+        </div>
+    }
+
+    <div class="row g-3">
+        <!-- FORM ĐĂNG TẢI -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white fw-bold">Đăng tải tài liệu</div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Tên tài liệu</label>
+                        <input class="form-control form-control-sm" @bind="tenTL" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Môn học</label>
+                        <select class="form-select form-select-sm" @bind="maMon">
+                            @foreach (var m in dsMon) { <option value="@m.MaMon">@m.TenMon</option> }
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Năm học</label>
+                            <input class="form-control form-control-sm" list="dsNamHoc" @bind="namHoc" placeholder="2026-2027" />
+                            <datalist id="dsNamHoc">@foreach (var nh in dsNamHoc) { <option value="@nh"></option> }</datalist>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Học kỳ</label>
+                            <input class="form-control form-control-sm" list="dsHocKy" @bind="hocKy" placeholder="Học kỳ 1" />
+                            <datalist id="dsHocKy">@foreach (var hk in dsHocKy) { <option value="@hk"></option> }</datalist>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Loại</label>
+                        <select class="form-select form-select-sm" @bind="loai">
+                            <option value="@MonBUS.LoaiPDF">PDF</option>
+                            <option value="@MonBUS.LoaiVideo">Video hướng dẫn</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">File @(loai == MonBUS.LoaiPDF ? "PDF" : "video")</label>
+                        <InputFile class="form-control form-control-sm" OnChange="ChonFile"
+                                   accept="@(loai == MonBUS.LoaiPDF ? ".pdf" : "video/*")" />
+                    </div>
+                    @if (loai == MonBUS.LoaiVideo)
+                    {
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">…hoặc link video (http/https)</label>
+                            <input class="form-control form-control-sm" @bind="linkVideo" placeholder="https://..." />
+                        </div>
+                    }
+                    <button class="btn btn-primary w-100 mt-2" disabled="@dangTai" @onclick="DangTai">
+                        @(dangTai ? "Đang tải lên..." : "Đăng tải")
+                    </button>
+                    <div class="small text-muted mt-2">
+                        Tài liệu mới ở trạng thái "Chờ duyệt". Sinh viên chỉ thấy tài liệu sau khi Admin duyệt.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DANH SÁCH -->
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white fw-bold d-flex justify-content-between align-items-center">
+                    <span>@(PhienDN.LaAdmin ? "Tất cả tài liệu (Admin duyệt)" : "Tài liệu của tôi")</span>
+                    <select class="form-select form-select-sm w-auto" @bind="locTrangThai" @bind:after="TaiDanhSach">
+                        <option value="Tất cả">Tất cả</option>
+                        <option value="@MonBUS.ChoDuyet">@MonBUS.ChoDuyet</option>
+                        <option value="@MonBUS.DaDuyet">@MonBUS.DaDuyet</option>
+                        <option value="@MonBUS.TuChoi">@MonBUS.TuChoi</option>
+                    </select>
+                </div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-bordered table-hover align-middle mb-0">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th>Tên tài liệu</th><th>Môn</th><th>Năm học</th><th>Học kỳ</th><th>Loại</th>
+                                <th>GV</th><th>Trạng thái</th><th class="text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (dsTaiLieu.Count == 0)
+                            {
+                                <tr><td colspan="8" class="text-center text-muted py-3">Chưa có tài liệu.</td></tr>
+                            }
+                            @foreach (var tl in dsTaiLieu)
+                            {
+                                <tr>
+                                    <td>@tl.TenTL</td>
+                                    <td>@tl.TenMon</td>
+                                    <td>@tl.NamHoc</td>
+                                    <td>@tl.HocKy</td>
+                                    <td>@tl.Loai</td>
+                                    <td>@tl.MaGV</td>
+                                    <td>
+                                        <span class="badge @(tl.TrangThai == MonBUS.DaDuyet ? "bg-success" : tl.TrangThai == MonBUS.TuChoi ? "bg-danger" : "bg-warning text-dark")">@tl.TrangThai</span>
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        <a class="btn btn-sm btn-outline-primary" target="_blank" href="@PhienDN.LinkTaiLieu(tl)">Mở</a>
+                                        @if (PhienDN.LaAdmin)
+                                        {
+                                            <button class="btn btn-sm btn-success ms-1" disabled="@(tl.TrangThai == MonBUS.DaDuyet)" @onclick="() => Duyet(tl, true)">Duyệt</button>
+                                            <button class="btn btn-sm btn-warning ms-1" disabled="@(tl.TrangThai == MonBUS.TuChoi)" @onclick="() => Duyet(tl, false)">Từ chối</button>
+                                        }
+                                        <button class="btn btn-sm btn-outline-danger ms-1" @onclick="() => Xoa(tl)">Xóa</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 @code {
+
+    private readonly MonBUS _bus = new MonBUS();
+    private readonly AdminBUS _adminBUS = new AdminBUS();
+
+    private List<MonDTO> dsMon = new();
+    private List<string> dsNamHoc = new();
+    private List<string> dsHocKy = new();
+    private List<TaiLieuDTO> dsTaiLieu = new();
+
+    private string tenTL = "", maMon = "", namHoc = "", hocKy = "", loai = MonBUS.LoaiPDF, linkVideo = "";
+    private string locTrangThai = "Tất cả";
+    private IBrowserFile? fileChon;
+    private bool dangTai;
+
+    private string thongBao = "";
+    private bool laLoi;
+
+    private string MaNguoiTai => PhienDN.LaAdmin ? CauHoiBUS.MaGVAdmin : PhienDN.MaNguoiDung;
+
     protected override void OnInitialized()
     {
-        if (!PhienDN.DaDangNhap)
+        if (!PhienDN.DaDangNhap) { NavManager.NavigateTo("/"); return; }
+        if (!PhienDN.LaGiaoVien && !PhienDN.LaAdmin) { NavManager.NavigateTo("/sinh-vien"); return; }
+
+        try
         {
-            NavManager.NavigateTo("/");
+            dsMon = _adminBUS.LayDanhSachMon();
+            dsNamHoc = _adminBUS.DocDSNamHoc();
+            dsHocKy = _adminBUS.DocDSHocKy();
+            maMon = dsMon.FirstOrDefault()?.MaMon ?? "";
+            namHoc = dsNamHoc.FirstOrDefault() ?? "";
+            hocKy = dsHocKy.FirstOrDefault() ?? "";
+        }
+        catch (Exception ex) { laLoi = true; thongBao = "Lỗi tải danh mục: " + ex.Message; }
+
+        TaiDanhSach();
+    }
+
+    private void TaiDanhSach()
+    {
+        try
+        {
+            dsTaiLieu = PhienDN.LaAdmin ? _bus.LayTatCaTaiLieu(locTrangThai) : _bus.LayTaiLieuCuaGV(PhienDN.MaNguoiDung, locTrangThai);
+        }
+        catch (Exception ex) { laLoi = true; thongBao = "Lỗi tải danh sách tài liệu: " + ex.Message; }
+    }
+
+    private void ChonFile(InputFileChangeEventArgs e)
+    {
+        fileChon = e.File;
+        if (string.IsNullOrWhiteSpace(tenTL))
+            tenTL = Path.GetFileNameWithoutExtension(e.File.Name);
+    }
+
+    private async Task DangTai()
+    {
+        laLoi = false;
+        thongBao = "";
+
+        // Video có link: không cần upload file
+        if (loai == MonBUS.LoaiVideo && !string.IsNullOrWhiteSpace(linkVideo))
+        {
+            KetThuc(_bus.DangTaiTaiLieu(tenTL, maMon, namHoc, hocKy, loai, linkVideo, MaNguoiTai));
             return;
         }
 
-        if (!PhienDN.LaGiaoVien && !PhienDN.LaAdmin)
+        if (fileChon == null) { laLoi = true; thongBao = "Vui lòng chọn file tài liệu!"; return; }
+
+        var kt = MonBUS.KiemTraTruocKhiTai(tenTL, maMon, namHoc, hocKy, loai, fileChon.Name, fileChon.Size);
+        if (!kt.ok) { laLoi = true; thongBao = kt.msg; return; }
+
+        string tmp = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + Path.GetExtension(fileChon.Name));
+        dangTai = true;
+        try
         {
-            NavManager.NavigateTo("/sinh-vien");
+            await using (var fs = File.Create(tmp))
+            await using (var src = fileChon.OpenReadStream(MonBUS.KichThuocToiDa))
+                await src.CopyToAsync(fs);
+
+            KetThuc(_bus.DangTaiTaiLieu(tenTL, maMon, namHoc, hocKy, loai, tmp, MaNguoiTai));
         }
+        catch (Exception ex)
+        {
+            laLoi = true;
+            thongBao = "Lỗi khi tải file lên: " + ex.Message;
+        }
+        finally
+        {
+            dangTai = false;
+            try { File.Delete(tmp); } catch { }
+        }
+    }
+
+    private void KetThuc((bool ok, string msg) res)
+    {
+        laLoi = !res.ok;
+        thongBao = res.msg;
+        if (!res.ok) return;
+        tenTL = "";
+        linkVideo = "";
+        fileChon = null;
+        TaiDanhSach();
+    }
+
+    private void Duyet(TaiLieuDTO tl, bool chapNhan)
+    {
+        var res = _bus.DuyetTaiLieu(tl.MaTL, PhienDN.LaAdmin, chapNhan);
+        laLoi = !res.ok;
+        thongBao = res.msg;
+        if (res.ok) TaiDanhSach();
+    }
+
+    private void Xoa(TaiLieuDTO tl)
+    {
+        var res = _bus.XoaTaiLieu(tl.MaTL, MaNguoiTai, PhienDN.LaAdmin);
+        laLoi = !res.ok;
+        thongBao = res.msg;
+        if (res.ok) TaiDanhSach();
     }
 
     private void DangXuat()

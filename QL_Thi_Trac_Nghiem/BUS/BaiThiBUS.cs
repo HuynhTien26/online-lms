@@ -28,17 +28,18 @@ namespace QL_Thi_Trac_Nghiem.BUS
 
 
 
-        public string BatDauBaiThi(string maSV, string maDe, DateTime tgBatDau)
+        public string BatDauBaiThi(string maSV, string maDe, DateTime tgBatDau, string loaiBai = BaiThiDAO.LoaiThi)
         {
             if (string.IsNullOrWhiteSpace(maSV))
                 throw new ArgumentException("Mã sinh viên không được để trống.", nameof(maSV));
             if (string.IsNullOrWhiteSpace(maDe))
                 throw new ArgumentException("Mã đề thi không được để trống.", nameof(maDe));
 
-            if (baiThiDAO.DaLamDeThi(maSV.Trim(), maDe.Trim(), chiTinhDaNop: true))
+            // Luyện tập: không giới hạn lượt làm
+            if (loaiBai == BaiThiDAO.LoaiThi && baiThiDAO.DaLamDeThi(maSV.Trim(), maDe.Trim(), chiTinhDaNop: true))
                 throw new InvalidOperationException($"Sinh viên '{maSV.Trim()}' đã hoàn thành đề thi '{maDe.Trim()}' (chỉ được làm 1 lần).");
 
-            return baiThiDAO.BatDauBaiThi(maSV.Trim(), maDe.Trim(), tgBatDau);
+            return baiThiDAO.BatDauBaiThi(maSV.Trim(), maDe.Trim(), tgBatDau, loaiBai);
         }
 
         public BaiThiDTO BatDauHoacTiepTucBaiThi(
@@ -48,11 +49,12 @@ namespace QL_Thi_Trac_Nghiem.BUS
             int thoiGianPhut,
             List<CauHoiThiDTO> dsCauHoi,
             out int thoiGianConLaiGiay,
-            out bool laKhoiPhuc)
+            out bool laKhoiPhuc,
+            string loaiBai = BaiThiDAO.LoaiThi)
         {
             int thoiGianMacDinh = LayThoiGianMacDinh();
             int tongGiayDeThi = (thoiGianPhut > 0 ? thoiGianPhut : thoiGianMacDinh) * 60;
-            BaiThiDTO? baiDangLam = baiThiDAO.LayBaiThiDangLam(maSV, maDe);
+            BaiThiDTO? baiDangLam = baiThiDAO.LayBaiThiDangLam(maSV, maDe, loaiBai);
 
             if (baiDangLam != null)
             {
@@ -73,7 +75,7 @@ namespace QL_Thi_Trac_Nghiem.BUS
             }
 
             DateTime now = DateTime.Now;
-            string maBTMoi = BatDauBaiThi(maSV, maDe, now);
+            string maBTMoi = BatDauBaiThi(maSV, maDe, now, loaiBai);
 
             thoiGianConLaiGiay = tongGiayDeThi;
             laKhoiPhuc = false;
@@ -145,6 +147,12 @@ namespace QL_Thi_Trac_Nghiem.BUS
             baiThiDAO.LuuKetQuaChamDiem(ketQua, danhSachAnToan);
             return ketQua;
         }
+
+        public List<ThongKeDeThiDTO> LayDanhSachDeLuyenTap(string kyThi, string namHoc, string monHoc)
+            => baiThiDAO.LayDanhSachDeLuyenTap(kyThi, namHoc, monHoc);
+
+        public List<BaiThiDTO> LayLichSuLuyenTapSV(string maSV)
+            => baiThiDAO.LayLichSuBaiThiSV(maSV, BaiThiDAO.LoaiLuyenTap);
 
         public List<BaiThiDTO> LayLichSuBaiThiSV(string maSV)
             => baiThiDAO.LayLichSuBaiThiSV(maSV);

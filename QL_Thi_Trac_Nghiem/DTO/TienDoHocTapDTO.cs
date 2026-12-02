@@ -21,4 +21,16 @@
             NamHoc = namHoc;
         }
     }
+
+    /// <summary>Tiến độ hoàn thành khóa học (1 môn) của một sinh viên.</summary>
+    public class KhoaHocDTO
+    {
+        public string MaMon { get; set; } = "";
+        public string TenMon { get; set; } = "";
+        public int SoKyDaThi { get; set; }
+        public int SoKyDat { get; set; }
+        public int SoKyYeuCau { get; set; }
+        public bool HoanThanh => SoKyYeuCau > 0 && SoKyDat >= SoKyYeuCau;
+        public string TienDoText => $"{Math.Min(SoKyDat, SoKyYeuCau)}/{SoKyYeuCau} HK";
+    }
 }

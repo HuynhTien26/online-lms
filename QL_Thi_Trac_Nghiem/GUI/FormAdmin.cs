@@ -19,6 +19,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
         {
             InitializeComponent();
             KhoiTaoNutLamMoi();
+            KhoiTaoKhoaHocHoanThanh();
             ApDungGiaoDienDongBo();
 
             this.Load -= FormAdmin_Load;
@@ -26,6 +27,17 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             lsvDanhSach.SelectedIndexChanged -= lsvDanhSach_SelectedIndexChanged;
             lsvDanhSach.SelectedIndexChanged += lsvDanhSach_SelectedIndexChanged;
+        }
+
+        // ===== Hoàn thành khóa học: ô "Đã hoàn thành X/Y khóa học" + cột "Khóa học" trong tab Tiến độ =====
+        private readonly Label lblKhoaHocHoanThanh = new Label { Text = "Khóa học:", AutoSize = false, Size = new Size(80, 22), TextAlign = ContentAlignment.MiddleLeft };
+        private readonly TextBox txtKhoaHocHoanThanh = new TextBox { ReadOnly = true, Size = new Size(240, 24) };
+
+        private void KhoiTaoKhoaHocHoanThanh()
+        {
+            tabTienDo.Controls.Add(lblKhoaHocHoanThanh);
+            tabTienDo.Controls.Add(txtKhoaHocHoanThanh);
+            lsvKetQuaMonHoc.Columns.Add("Khóa học (HK đạt)", 150);
         }
 
         private void KhoiTaoNutLamMoi()
@@ -137,7 +149,8 @@ namespace QL_Thi_Trac_Nghiem.GUI
             label8.Location = new Point(635, 12);
             clbMon.Location = new Point(635, 32);
             clbMon.Size = new Size(250, 122);
-            clbMon.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            // Neo trái: neo phải làm ô Môn trượt đè lên cột Vai trò/Khoa/Lớp khi form hẹp hơn lúc thiết kế
+            clbMon.Anchor = AnchorStyles.Top | AnchorStyles.Left;
 
             // --- TAB CONTROL CHÍNH ---
             tabMain.Location = new Point(12, 166);
@@ -217,6 +230,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             txtDiemTBXepLoai.Location = new Point(col2ControlX, 18);
             txtDiemTBXepLoai.Size = new Size(col2Width, 24);
+
+            lblKhoaHocHoanThanh.Location = new Point(col2ControlX + col2Width + 24, 20);
+            txtKhoaHocHoanThanh.Location = new Point(col2ControlX + col2Width + 24 + 84, 18);
 
             label14.AutoSize = false;
             label14.Location = new Point(col1LabelX, 56);
@@ -448,6 +464,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             if (lsvKetQuaMonHoc != null) lsvKetQuaMonHoc.Items.Clear();
             if (txtTongTinChi != null) txtTongTinChi.Text = "0 tín chỉ";
             if (txtDiemTBXepLoai != null) txtDiemTBXepLoai.Text = "0";
+            txtKhoaHocHoanThanh.Text = "";
 
             ResetThongKeGiaoVien();
         }
@@ -918,6 +935,17 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             var tienDo = adminBUS.TinhTienDoHocTapSinhVien(maSV, hocKy, namHoc);
 
+            var khoaHoc = new Dictionary<string, KhoaHocDTO>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (var kh in adminBUS.LayTienDoKhoaHoc(maSV)) khoaHoc[kh.MaMon.Trim()] = kh;
+                txtKhoaHocHoanThanh.Text = $"Đã hoàn thành {khoaHoc.Values.Count(x => x.HoanThanh)}/{khoaHoc.Count} khóa học";
+            }
+            catch (Exception ex)
+            {
+                txtKhoaHocHoanThanh.Text = "Lỗi: " + ex.Message;
+            }
+
             lsvKetQuaMonHoc.Items.Clear();
             foreach (var kq in tienDo.DanhSach)
             {
@@ -927,6 +955,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 item.SubItems.Add(kq.DiemThi.ToString());
                 item.SubItems.Add(AdminBUS.TinhDiemChu(kq.DiemThi));
                 item.SubItems.Add(AdminBUS.TinhKetQuaMon(kq.DiemThi));
+                item.SubItems.Add(khoaHoc.TryGetValue(kq.MaMon.Trim(), out var kh)
+                    ? (kh.HoanThanh ? "Hoàn thành (" + kh.TienDoText + ")" : kh.TienDoText)
+                    : "");
 
                 lsvKetQuaMonHoc.Items.Add(item);
             }

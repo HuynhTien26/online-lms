@@ -419,6 +419,24 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return dt.Rows.Count > 0 ? dt.Rows[0] : null;
         }
 
+        public bool CapNhatLuyenTap(string maDe, bool choLuyenTap)
+        {
+            return ExecuteNonQuery(@"
+                UPDATE De_Thi
+                SET Cho_Luyen_Tap = @Cho,
+                    Ngay_Dang_Luyen_Tap = CASE WHEN @Cho = 1 THEN GETDATE() ELSE NULL END
+                WHERE Ma_De = @MaDe",
+                new SqlParameter("@MaDe", maDe.Trim()),
+                new SqlParameter("@Cho", choLuyenTap)) > 0;
+        }
+
+        public bool LaDeLuyenTap(string maDe)
+        {
+            object? v = ExecuteScalar("SELECT Cho_Luyen_Tap FROM De_Thi WHERE Ma_De = @MaDe",
+                new SqlParameter("@MaDe", (maDe ?? "").Trim()));
+            return v != null && v != DBNull.Value && Convert.ToBoolean(v);
+        }
+
         public bool CapNhatTrangThaiVaHanThi(string maDe, string trangThai, DateTime? ngayBD, DateTime? ngayKT)
         {
             return ExecuteNonQuery(@"

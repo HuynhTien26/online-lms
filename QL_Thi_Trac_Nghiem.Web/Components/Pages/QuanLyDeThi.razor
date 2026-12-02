@@ -46,14 +46,16 @@
                         <th>Giảng viên</th>
                         <th class="text-center">Số câu</th>
                         <th class="text-center">Thời gian (phút)</th>
-                        <th class="text-center" style="width: 190px;">Thao tác</th>
+                        <th>Trạng thái</th>
+                        <th class="text-center">Luyện tập</th>
+                        <th class="text-center" style="width: 320px;">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (dsDeThiHienThi.Count == 0)
                     {
                         <tr>
-                            <td colspan="8" class="text-center text-muted py-3">Chưa có dữ liệu đề thi.</td>
+                            <td colspan="10" class="text-center text-muted py-3">Chưa có dữ liệu đề thi.</td>
                         </tr>
                     }
                     else
@@ -70,6 +72,8 @@
                                 <td>@de.MaGV</td>
                                 <td class="text-center">@de.SoLuongCauHoi</td>
                                 <td class="text-center">@de.ThoiGianLamBai</td>
+                                <td>@de.TrangThai</td>
+                                <td class="text-center">@(de.LuyenTap ? "✔ Đã đăng" : "")</td>
                                 <td class="text-center" @onclick:stopPropagation="true">
                                     <button type="button" class="btn btn-sm btn-outline-primary me-1"
                                             @onclick="() => ChonDeThi(de.MaDe)">
@@ -79,6 +83,15 @@
                                             @onclick="() => InDeThi(de.MaDe)">
                                         In đề thi
                                     </button>
+                                    @if (PhienDN.LaAdmin)
+                                    {
+                                        <button type="button" class="btn btn-sm ms-1 @(de.LuyenTap ? "btn-outline-secondary" : "btn-warning")"
+                                                disabled="@(!de.LuyenTap && !ExamConfigBUS.LaTrangThaiDaDuyet(de.TrangThai))"
+                                                title="@(de.LuyenTap ? "Gỡ đề khỏi phần luyện tập" : "Chỉ đề đã duyệt mới được đăng tải lên phần luyện tập")"
+                                                @onclick="() => DangTaiLuyenTap(de.MaDe)">
+                                            @(de.LuyenTap ? "Gỡ luyện tập" : "Đăng tải lên luyện tập")
+                                        </button>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -189,7 +202,9 @@
                     LayGiaTriCot(row, "Ma_Mon"),
                     LayGiaTriCot(row, "Ma_GV"),
                     LayGiaTriCot(row, "So_Cau_Hoi", "0"),
-                    LayGiaTriCot(row, "Thoi_Gian", "0")
+                    LayGiaTriCot(row, "Thoi_Gian", "0"),
+                    LayGiaTriCot(row, "Trang_Thai"),
+                    LayGiaTriCot(row, "Cho_Luyen_Tap") is "True" or "1"
                 ));
             }
 
@@ -320,6 +335,30 @@
         }
     }
 
+    private void DangTaiLuyenTap(string maDe)
+    {
+        try
+        {
+            var res = _bus.DangTaiHoacGoLuyenTap(maDe, PhienDN.LaAdmin);
+            laLoi = !res.ok;
+            thongBao = res.msg;
+            if (res.ok)
+            {
+                string? dangChon = selectedMaDe;
+                TaiDanhSachDeThi();
+                TimKiem();
+                if (!string.IsNullOrWhiteSpace(dangChon)) ChonDeThi(dangChon);
+                thongBao = res.msg;
+                laLoi = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            laLoi = true;
+            thongBao = "Lỗi khi đăng tải lên phần luyện tập: " + ex.Message;
+        }
+    }
+
     private void LamMoi()
     {
         tuKhoa = "";
@@ -339,7 +378,9 @@
         string MaMon,
         string MaGV,
         string SoLuongCauHoi,
-        string ThoiGianLamBai);
+        string ThoiGianLamBai,
+        string TrangThai,
+        bool LuyenTap);
 
     private sealed record ChiTietDeThiItem(
         string MaCH,

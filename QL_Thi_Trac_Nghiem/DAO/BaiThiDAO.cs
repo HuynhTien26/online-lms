@@ -33,6 +33,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     WHERE UPPER(LTRIM(RTRIM(bt.Ma_De))) = UPPER(LTRIM(RTRIM(dt.Ma_De)))
                       AND UPPER(LTRIM(RTRIM(bt.Ma_SV))) = UPPER(LTRIM(RTRIM(@MaSV)))
                       AND UPPER(LTRIM(RTRIM(ISNULL(bt.Trang_Thai, N'Đã nộp')))) = UPPER(N'Đã nộp')
+                      AND ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
                 )
               )";
 
@@ -98,16 +99,21 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return ds;
         }
 
-        public string BatDauBaiThi(string maSV, string maDe, DateTime thoiGianBatDau)
+        /// <summary>Loại bài làm: thi chính thức (mặc định) hoặc luyện tập (không giới hạn lượt, không tính điểm học tập).</summary>
+        public const string LoaiThi = "Thi";
+        public const string LoaiLuyenTap = "LuyenTap";
+
+        public string BatDauBaiThi(string maSV, string maDe, DateTime thoiGianBatDau, string loaiBai = LoaiThi)
         {
-            string maBT = "BT" + thoiGianBatDau.ToString("yyMMddHHmmss")
+            string tienTo = loaiBai == LoaiLuyenTap ? "LT" : "BT";
+            string maBT = tienTo + thoiGianBatDau.ToString("yyMMddHHmmss")
                         + Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
 
             const string sql = @"
                 INSERT INTO Bai_Thi
-                    (Ma_BT, Ma_SV, Ma_De, Ngay_Thi, Thoi_Gian_Bat_Dau, Thoi_Gian_Ket_Thuc, So_Cau_Dung, So_Cau_Sai, Tong_Diem, Trang_Thai)
+                    (Ma_BT, Ma_SV, Ma_De, Ngay_Thi, Thoi_Gian_Bat_Dau, Thoi_Gian_Ket_Thuc, So_Cau_Dung, So_Cau_Sai, Tong_Diem, Trang_Thai, Loai_Bai)
                 VALUES
-                    (@MaBT, @MaSV, @MaDe, @NgayThi, @TGBatDau, NULL, 0, 0, 0, N'Đang làm')";
+                    (@MaBT, @MaSV, @MaDe, @NgayThi, @TGBatDau, NULL, 0, 0, 0, N'Đang làm', @LoaiBai)";
 
             using (SqlConnection conn = MyConnection.GetConnection())
             using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -117,18 +123,66 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 cmd.Parameters.AddWithValue("@MaDe", maDe);
                 cmd.Parameters.AddWithValue("@NgayThi", thoiGianBatDau);
                 cmd.Parameters.AddWithValue("@TGBatDau", thoiGianBatDau);
+                cmd.Parameters.AddWithValue("@LoaiBai", loaiBai);
                 conn.Open();
                 cmd.ExecuteNonQuery();
             }
             return maBT;
         }
 
-        public BaiThiDTO? LayBaiThiDangLam(string maSV, string maDe)
+        /// <summary>Đề đã được Admin đăng tải lên phần luyện tập (không phụ thuộc hạn thi).</summary>
+        public List<ThongKeDeThiDTO> LayDanhSachDeLuyenTap(string tenKyThi, string namHoc, string tenMon)
+        {
+            var list = new List<ThongKeDeThiDTO>();
+            const string sql = @"
+                SELECT dt.Ma_De,
+                       ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
+                       (SELECT COUNT(*) FROM CT_DT ct WHERE ct.Ma_De = dt.Ma_De) AS So_Cau_Hoi,
+                       ISNULL(dt.Thoi_Gian, 45) AS Thoi_Gian,
+                       ISNULL(kt.Ten_KT, N'') AS Hoc_Ky,
+                       ISNULL(kt.Nam_Hoc, '') AS Nam_Hoc
+                FROM De_Thi dt
+                LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE dt.Cho_Luyen_Tap = 1
+                  AND (@KyThi = '' OR @KyThi = N'Tất cả' OR kt.Ten_KT = @KyThi)
+                  AND (@NamHoc = '' OR @NamHoc = N'Tất cả' OR kt.Nam_Hoc = @NamHoc)
+                  AND (@TenMon = '' OR @TenMon = N'Tất cả' OR m.Ten_Mon = @TenMon OR dt.Ma_Mon = @TenMon)
+                ORDER BY dt.Ngay_Dang_Luyen_Tap DESC, dt.Ma_De DESC";
+
+            using (SqlConnection conn = MyConnection.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@KyThi", tenKyThi ?? "");
+                cmd.Parameters.AddWithValue("@NamHoc", namHoc ?? "");
+                cmd.Parameters.AddWithValue("@TenMon", tenMon ?? "");
+                conn.Open();
+                using (SqlDataReader rd = cmd.ExecuteReader())
+                {
+                    while (rd.Read())
+                    {
+                        list.Add(new ThongKeDeThiDTO
+                        {
+                            MaDe = rd["Ma_De"].ToString() ?? "",
+                            TenMon = rd["Ten_Mon"].ToString() ?? "",
+                            SoCauHoi = Convert.ToInt32(rd["So_Cau_Hoi"]),
+                            ThoiGian = Convert.ToInt32(rd["Thoi_Gian"]),
+                            HocKy = rd["Hoc_Ky"].ToString() ?? "",
+                            NamHoc = rd["Nam_Hoc"].ToString() ?? ""
+                        });
+                    }
+                }
+            }
+            return list;
+        }
+
+        public BaiThiDTO? LayBaiThiDangLam(string maSV, string maDe, string loaiBai = LoaiThi)
         {
             const string sql = @"
                 SELECT TOP 1 Ma_BT, Ma_SV, Ma_De, Thoi_Gian_Bat_Dau, Trang_Thai
                 FROM Bai_Thi
                 WHERE Ma_SV = @MaSV AND Ma_De = @MaDe AND Trang_Thai = N'Đang làm'
+                  AND ISNULL(Loai_Bai, N'Thi') = @LoaiBai
                 ORDER BY Thoi_Gian_Bat_Dau DESC";
 
             using (SqlConnection conn = MyConnection.GetConnection())
@@ -136,6 +190,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
             {
                 cmd.Parameters.AddWithValue("@MaSV", maSV);
                 cmd.Parameters.AddWithValue("@MaDe", maDe);
+                cmd.Parameters.AddWithValue("@LoaiBai", loaiBai);
                 conn.Open();
                 using (SqlDataReader rd = cmd.ExecuteReader())
                 {
@@ -343,7 +398,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
             }
         }
 
-        public List<BaiThiDTO> LayLichSuBaiThiSV(string maSV)
+        public List<BaiThiDTO> LayLichSuBaiThiSV(string maSV, string loaiBai = LoaiThi)
         {
             var list = new List<BaiThiDTO>();
             const string sql = @"
@@ -358,12 +413,14 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
                 LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
                 WHERE UPPER(LTRIM(RTRIM(bt.Ma_SV))) = UPPER(LTRIM(RTRIM(@MaSV)))
+                  AND ISNULL(bt.Loai_Bai, N'Thi') = @LoaiBai
                 ORDER BY ISNULL(bt.Thoi_Gian_Ket_Thuc, bt.Ngay_Thi) DESC";
 
             using (SqlConnection conn = MyConnection.GetConnection())
             using (SqlCommand cmd = new SqlCommand(sql, conn))
             {
                 cmd.Parameters.AddWithValue("@MaSV", (maSV ?? "").Trim());
+                cmd.Parameters.AddWithValue("@LoaiBai", loaiBai);
                 conn.Open();
                 using (SqlDataReader rd = cmd.ExecuteReader())
                 {
@@ -461,7 +518,8 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
                 LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
                 LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                WHERE (@KyThi = '' OR @KyThi = N'Tất cả' OR kt.Ten_KT = @KyThi)
+                WHERE ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
+                  AND (@KyThi = '' OR @KyThi = N'Tất cả' OR kt.Ten_KT = @KyThi)
                   AND (@TenMon = '' OR @TenMon = N'Tất cả' OR m.Ten_Mon = @TenMon OR dt.Ma_Mon = @TenMon)
                   AND (@MaLop = '' OR @MaLop = N'Tất cả' OR sv.Lop = @MaLop)
                   AND (@TuNgay IS NULL OR CAST(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE())) AS DATE) >= CAST(@TuNgay AS DATE))
@@ -529,7 +587,8 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 FROM Bai_Thi bt
                 JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
                 LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
-                WHERE YEAR(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE()))) = @Nam
+                WHERE ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
+                  AND YEAR(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE()))) = @Nam
                 GROUP BY ISNULL(m.Ten_Mon, dt.Ma_Mon)
                 ORDER BY TenDoiTuong";
 
@@ -555,7 +614,8 @@ namespace QL_Thi_Trac_Nghiem.DAO
                        {bieuThucGiaTri}
                 FROM Bai_Thi bt
                 JOIN Sinh_Vien sv ON bt.Ma_SV = sv.Ma_SV
-                WHERE YEAR(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE()))) = @Nam
+                WHERE ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
+                  AND YEAR(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE()))) = @Nam
                 GROUP BY ISNULL(sv.Lop, N'Chưa phân lớp')
                 ORDER BY TenDoiTuong";
 
@@ -590,7 +650,8 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     FROM Bai_Thi bt
                     JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
                     LEFT JOIN Giang_Vien gv ON dt.Ma_GV = gv.Ma_GV
-                    WHERE YEAR(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE()))) = @Nam
+                    WHERE ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
+                      AND YEAR(ISNULL(bt.Thoi_Gian_Ket_Thuc, ISNULL(bt.Ngay_Thi, GETDATE()))) = @Nam
                 ) t
                 GROUP BY t.TenDoiTuong
                 ORDER BY t.TenDoiTuong";
@@ -695,6 +756,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
         FROM Bai_Thi
         WHERE UPPER(LTRIM(RTRIM(Ma_SV))) = UPPER(LTRIM(RTRIM(@MaSV)))
           AND UPPER(LTRIM(RTRIM(Ma_De))) = UPPER(LTRIM(RTRIM(@MaDe)))
+          AND ISNULL(Loai_Bai, N'Thi') = N'Thi'
           {dieuKienTrangThai}";
 
             using (SqlConnection conn = MyConnection.GetConnection())

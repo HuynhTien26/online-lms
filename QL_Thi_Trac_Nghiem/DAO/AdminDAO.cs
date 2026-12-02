@@ -319,7 +319,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
                     JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
                     LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                    WHERE bt.Ma_SV = @MaSV";
+                    WHERE bt.Ma_SV = @MaSV AND ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'";
                 SqlCommand cmd = new SqlCommand(sql, conn);
                 cmd.Parameters.AddWithValue("@MaSV", maSV);
                 conn.Open();
@@ -670,7 +670,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
                         SUM(CASE WHEN DATEPART(QUARTER, bt.Ngay_Thi) = 4 THEN 1 ELSE 0 END) AS Q4
                     FROM Mon m
                     LEFT JOIN De_Thi dt ON m.Ma_Mon = dt.Ma_Mon
-                    LEFT JOIN Bai_Thi bt ON dt.Ma_De = bt.Ma_De AND YEAR(bt.Ngay_Thi) = @Nam
+                    LEFT JOIN Bai_Thi bt ON dt.Ma_De = bt.Ma_De AND YEAR(bt.Ngay_Thi) = @Nam AND ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
                     GROUP BY m.Ma_Mon, m.Ten_Mon";
                 SqlCommand cmd = new SqlCommand(sql, conn);
                 cmd.Parameters.AddWithValue("@Nam", nam);
@@ -708,7 +708,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
                         SUM(CASE WHEN DATEPART(QUARTER, bt.Ngay_Thi) = 4 THEN 1 ELSE 0 END) AS Q4
                     FROM Giang_Vien gv
                     LEFT JOIN De_Thi dt ON gv.Ma_GV = dt.Ma_GV
-                    LEFT JOIN Bai_Thi bt ON dt.Ma_De = bt.Ma_De AND YEAR(bt.Ngay_Thi) = @Nam
+                    LEFT JOIN Bai_Thi bt ON dt.Ma_De = bt.Ma_De AND YEAR(bt.Ngay_Thi) = @Nam AND ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
                     GROUP BY gv.Ma_GV, gv.Ho_Lot, gv.Ten";
                 SqlCommand cmd = new SqlCommand(sql, conn);
                 cmd.Parameters.AddWithValue("@Nam", nam);
@@ -759,6 +759,76 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 conn.Open();
                 return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
             }
+        }
+
+        // ================= HOÀN THÀNH KHÓA HỌC =================
+
+        /// <summary>
+        /// Với mỗi môn, tính theo HỌC KỲ = (Ky_Thi.Nam_Hoc, Ky_Thi.Ten_KT) — nhiều kỳ thi cùng năm học + cùng tên học kỳ
+        /// được gộp thành 1 học kỳ:
+        ///  - So_Ky_Da_Thi: số học kỳ SV đã thi chính thức ít nhất 1 kỳ thi của môn.
+        ///  - So_Ky_Dat   : số học kỳ SV đã thi ĐỦ mọi kỳ thi chính thức của môn trong học kỳ đó và
+        ///                  điểm học kỳ (trung bình điểm cao nhất của từng kỳ thi) >= diemDat.
+        /// </summary>
+        public List<KhoaHocDTO> LayTienDoKhoaHoc(string maSV, double diemDat, int soKyYeuCau)
+        {
+            var list = new List<KhoaHocDTO>();
+            const string sql = @"
+                WITH Diem AS (            -- điểm cao nhất của SV ở từng kỳ thi của từng môn (chỉ bài thi chính thức đã nộp)
+                    SELECT dt.Ma_Mon, dt.Ma_KT, MAX(bt.Tong_Diem) AS Diem
+                    FROM Bai_Thi bt
+                    JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
+                    WHERE UPPER(LTRIM(RTRIM(bt.Ma_SV))) = UPPER(LTRIM(RTRIM(@MaSV)))
+                      AND ISNULL(bt.Loai_Bai, N'Thi') = N'Thi'
+                      AND ISNULL(bt.Trang_Thai, N'Đã nộp') = N'Đã nộp'
+                      AND dt.Ma_KT IS NOT NULL
+                    GROUP BY dt.Ma_Mon, dt.Ma_KT
+                ),
+                YeuCau AS (               -- các kỳ thi chính thức của môn (có đề đã phát hành) + các kỳ SV đã thi
+                    SELECT DISTINCT dt.Ma_Mon, dt.Ma_KT
+                    FROM De_Thi dt
+                    WHERE dt.Ma_KT IS NOT NULL
+                      AND dt.Trang_Thai IN (N'Đã đăng tải', N'Đã được duyệt', N'Đã duyệt', N'Đã hết hạn')
+                    UNION
+                    SELECT Ma_Mon, Ma_KT FROM Diem
+                ),
+                HocKy AS (                -- gộp theo học kỳ thật: (năm học, tên học kỳ)
+                    SELECT y.Ma_Mon, kt.Nam_Hoc, kt.Ten_KT,
+                           COUNT(*) AS So_KT, COUNT(d.Diem) AS So_KT_Da_Thi, AVG(d.Diem) AS Diem_HK
+                    FROM YeuCau y
+                    JOIN Ky_Thi kt ON kt.Ma_KT = y.Ma_KT
+                    LEFT JOIN Diem d ON d.Ma_Mon = y.Ma_Mon AND d.Ma_KT = y.Ma_KT
+                    GROUP BY y.Ma_Mon, kt.Nam_Hoc, kt.Ten_KT
+                )
+                SELECT m.Ma_Mon, m.Ten_Mon,
+                       (SELECT COUNT(*) FROM HocKy h WHERE h.Ma_Mon = m.Ma_Mon AND h.So_KT_Da_Thi > 0) AS So_Ky_Da_Thi,
+                       (SELECT COUNT(*) FROM HocKy h WHERE h.Ma_Mon = m.Ma_Mon AND h.So_KT_Da_Thi = h.So_KT
+                                                       AND h.Diem_HK >= @DiemDat) AS So_Ky_Dat
+                FROM Mon m
+                ORDER BY m.Ten_Mon";
+
+            using (SqlConnection conn = MyConnection.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(sql, conn))
+            {
+                cmd.Parameters.AddWithValue("@MaSV", (maSV ?? "").Trim());
+                cmd.Parameters.AddWithValue("@DiemDat", diemDat);
+                conn.Open();
+                using (SqlDataReader rd = cmd.ExecuteReader())
+                {
+                    while (rd.Read())
+                    {
+                        list.Add(new KhoaHocDTO
+                        {
+                            MaMon = rd["Ma_Mon"].ToString() ?? "",
+                            TenMon = rd["Ten_Mon"].ToString() ?? "",
+                            SoKyDaThi = Convert.ToInt32(rd["So_Ky_Da_Thi"]),
+                            SoKyDat = Convert.ToInt32(rd["So_Ky_Dat"]),
+                            SoKyYeuCau = soKyYeuCau
+                        });
+                    }
+                }
+            }
+            return list;
         }
     }
 }

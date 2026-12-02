@@ -57,6 +57,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             // Áp dụng giao diện đồng bộ (kích thước, font, màu nút, bố cục các tab)
             ApDungGiaoDienDongBo();
+            KhoiTaoChucNangHocTap();
 
             MaNguoiDungDangNhap = maND;
             VaiTroDangNhap = vaiTro;
@@ -194,6 +195,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             
             examConfigBUS.DongBoTrangThaiDeThi();
             PhanQuyenGiaoDien();
+            PhanQuyenTaiLieu();
             KhoiTaoTabMonHoc();
             KhoiTaoTabCauHoi();
             KhoiTaoTabMaTran();
@@ -1523,6 +1525,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 dangTaiDeThi = false;
             }
             CapNhatTrangThaiNutDeThi();
+            DienCotLuyenTap();
         }
 
         private void lsvDeThi_SelectedIndexChanged(object? sender, EventArgs e)
@@ -2376,6 +2379,416 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void btnXoaKhoa_Click_1(object sender, EventArgs e)
         {
 
+        }
+
+        // ======================================================================
+        // Bổ sung cho FormGiaoVien:
+        //  - Tab 5: nút Admin "Đăng tải lên phần luyện tập" + cột "Luyện tập".
+        //  - Tab 6: "Tài liệu hướng dẫn" — GV đăng tải PDF/Video theo môn, năm học, học kỳ; Admin duyệt / từ chối.
+        // ======================================================================
+
+        private Button btnDangLuyenTap = null!;
+        private const int CotLuyenTap = 9;
+
+        private TabPage tabTaiLieu = null!;
+        private TextBox txtTenTL = null!, txtNguonTL = null!;
+        private ComboBox cmbMonTL = null!, cmbNamHocTL = null!, cmbHocKyTL = null!, cmbLoaiTL = null!, cmbLocTrangThaiTL = null!;
+        private ListView lsvTaiLieu = null!;
+        private Button btnDuyetTL = null!, btnTuChoiTL = null!;
+
+        private void KhoiTaoChucNangHocTap()
+        {
+            KhoiTaoNutLuyenTap();
+            KhoiTaoTabTaiLieu();
+
+            // Nhãn "Môn:" thừa ở tab Ma trận (không có ô nhập đi kèm) — đang đè lên "Tỷ lệ % câu Cơ bản"
+            label14.Visible = false;
+
+            // Kích thước cố định trong ApDungGiaoDienDongBo() được tính cho form 1080px; khi tab page hẹp hơn
+            // lúc khởi tạo, control neo phải bị tràn ra ngoài mép. Thu lại cho vừa mỗi khi kích thước đổi.
+            Load += (s, e) => ThuGonControlTranMepPhai(tabControl1);
+            tabControl1.SizeChanged += (s, e) => ThuGonControlTranMepPhai(tabControl1);
+            tabControl1.SelectedIndexChanged += (s, e) => ThuGonControlTranMepPhai(tabControl1);
+        }
+
+        private const int LeMepPhai = 12;
+
+        /// <summary>Control neo Trái+Phải mà vượt mép phải vùng chứa thì thu hẹp lại; đệ quy vào GroupBox/Panel.</summary>
+        private static void ThuGonControlTranMepPhai(Control vungChua)
+        {
+            foreach (Control c in vungChua.Controls)
+            {
+                if (c is TabPage || c.Dock != DockStyle.None)
+                {
+                    ThuGonControlTranMepPhai(c);
+                    continue;
+                }
+
+                bool neoTraiPhai = (c.Anchor & AnchorStyles.Left) != 0 && (c.Anchor & AnchorStyles.Right) != 0;
+                int mepPhai = vungChua.ClientSize.Width - LeMepPhai;
+                if (neoTraiPhai && vungChua.ClientSize.Width > 0 && c.Right > mepPhai)
+                    c.Width = Math.Max(80, mepPhai - c.Left);
+
+                if (c is GroupBox || c is Panel)
+                    ThuGonControlTranMepPhai(c);
+            }
+        }
+
+        // ================= TAB 5: ĐĂNG TẢI LÊN PHẦN LUYỆN TẬP =================
+        private void KhoiTaoNutLuyenTap()
+        {
+            btnDangLuyenTap = new Button
+            {
+                Text = "Đăng tải lên phần luyện tập",
+                Size = new Size(200, btnXemChiTietDe.Height),
+                Location = new Point(btnXemChiTietDe.Right + 6, btnXemChiTietDe.Top),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                BackColor = Color.DarkOrange,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                Enabled = false
+            };
+            btnDangLuyenTap.FlatAppearance.BorderSize = 0;
+            btnDangLuyenTap.Click += BtnDangLuyenTap_Click;
+            tabPage5.Controls.Add(btnDangLuyenTap);
+            btnDangLuyenTap.BringToFront();
+
+            lsvDeThi.SelectedIndexChanged += (s, e) => CapNhatNutLuyenTap();
+        }
+
+        private void DamBaoCotLuyenTap()
+        {
+            if (lsvDeThi.Columns.Count == CotLuyenTap)
+                lsvDeThi.Columns.Add("Luyện tập", 85);
+        }
+
+        /// <summary>Gọi sau LoadDanhSachDeThi: điền cột "Luyện tập" cho từng đề.</summary>
+        private void DienCotLuyenTap()
+        {
+            DamBaoCotLuyenTap();
+            foreach (ListViewItem item in lsvDeThi.Items)
+            {
+                bool luyenTap = item.Tag is System.Data.DataRow row
+                                && row.Table.Columns.Contains("Cho_Luyen_Tap")
+                                && row["Cho_Luyen_Tap"] != DBNull.Value
+                                && Convert.ToBoolean(row["Cho_Luyen_Tap"]);
+                while (item.SubItems.Count <= CotLuyenTap) item.SubItems.Add("");
+                item.SubItems[CotLuyenTap].Text = luyenTap ? "Đã đăng" : "";
+            }
+            CapNhatNutLuyenTap();
+        }
+
+        private void CapNhatNutLuyenTap()
+        {
+            if (btnDangLuyenTap == null) return;
+            bool laAdmin = LaAdmin();
+            btnDangLuyenTap.Visible = laAdmin;
+            if (!laAdmin) return;
+
+            string maDe = lsvDeThi.SelectedItems.Count > 0 ? lsvDeThi.SelectedItems[0].Text.Trim() : "";
+            if (string.IsNullOrWhiteSpace(maDe))
+            {
+                btnDangLuyenTap.Enabled = false;
+                btnDangLuyenTap.Text = "Đăng tải lên phần luyện tập";
+                return;
+            }
+
+            bool dangLuyenTap = lsvDeThi.SelectedItems[0].SubItems.Count > CotLuyenTap
+                                && lsvDeThi.SelectedItems[0].SubItems[CotLuyenTap].Text != "";
+            bool daDuyet = ExamConfigBUS.LaTrangThaiDaDuyet(lsvDeThi.SelectedItems[0].SubItems[8].Text);
+
+            btnDangLuyenTap.Text = dangLuyenTap ? "Gỡ khỏi phần luyện tập" : "Đăng tải lên phần luyện tập";
+            btnDangLuyenTap.BackColor = dangLuyenTap ? Color.Gray : Color.DarkOrange;
+            btnDangLuyenTap.Enabled = dangLuyenTap || daDuyet;
+        }
+
+        private void BtnDangLuyenTap_Click(object? sender, EventArgs e)
+        {
+            if (lsvDeThi.SelectedItems.Count == 0) return;
+            string maDe = lsvDeThi.SelectedItems[0].Text.Trim();
+
+            bool dangLuyenTap = examConfigBUS.LaDeLuyenTap(maDe);
+            string hoi = dangLuyenTap
+                ? $"Gỡ đề '{maDe}' khỏi phần luyện tập? Lịch sử luyện tập cũ của sinh viên vẫn được giữ."
+                : $"Đăng tải đề '{maDe}' lên phần luyện tập?\n\n• Đề vẫn giữ nguyên trong kỳ thi chính thức.\n• Sinh viên được luyện tập không giới hạn lượt và xem chi tiết bài làm.\n• Kết quả luyện tập không tính vào điểm học tập.";
+            if (MessageBox.Show(hoi, "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            var res = examConfigBUS.DangTaiHoacGoLuyenTap(maDe, LaAdmin());
+            MessageBox.Show(res.msg, res.ok ? "Thành công" : "Thông báo", MessageBoxButtons.OK,
+                res.ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (!res.ok) return;
+
+            LoadDanhSachDeThi();
+            foreach (ListViewItem item in lsvDeThi.Items)
+            {
+                if (string.Equals(item.Text.Trim(), maDe, StringComparison.OrdinalIgnoreCase))
+                {
+                    item.Selected = true;
+                    item.EnsureVisible();
+                    break;
+                }
+            }
+        }
+
+        // ================= TAB 6: TÀI LIỆU HƯỚNG DẪN =================
+        private void KhoiTaoTabTaiLieu()
+        {
+            tabTaiLieu = new TabPage("6. Tài liệu hướng dẫn") { Name = "tabPageTaiLieu", BackColor = Color.White };
+
+            // ----- Form nhập bên trái -----
+            var grp = new GroupBox { Text = "Đăng tải tài liệu cho sinh viên", Dock = DockStyle.Left, Width = 340, Padding = new Padding(10) };
+            var tbl = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
+            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+            txtTenTL = new TextBox { Dock = DockStyle.Fill };
+            cmbMonTL = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbNamHocTL = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDown };
+            cmbHocKyTL = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDown };
+            cmbLoaiTL = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbLoaiTL.Items.AddRange(new object[] { MonBUS.LoaiPDF, MonBUS.LoaiVideo });
+            cmbLoaiTL.SelectedIndex = 0;
+            txtNguonTL = new TextBox { Dock = DockStyle.Fill, PlaceholderText = "Chọn file PDF / video, hoặc dán link video" };
+            var btnChonFile = new Button { Text = "Chọn file...", Dock = DockStyle.Fill, Height = 28 };
+
+            void Dong(string nhan, Control c)
+            {
+                tbl.Controls.Add(new Label { Text = nhan, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 0, 0) });
+                c.Margin = new Padding(0, 4, 0, 4);
+                tbl.Controls.Add(c);
+            }
+            Dong("Tên tài liệu:", txtTenTL);
+            Dong("Môn học:", cmbMonTL);
+            Dong("Năm học:", cmbNamHocTL);
+            Dong("Học kỳ:", cmbHocKyTL);
+            Dong("Loại:", cmbLoaiTL);
+            Dong("File / Link:", txtNguonTL);
+            Dong("", btnChonFile);
+
+            var btnDangTai = NutTL("Đăng tải", Color.DodgerBlue);
+            var btnLamMoi = NutTL("Làm mới", Color.Gray);
+            var pnlNutTrai = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44, Padding = new Padding(0, 8, 0, 0) };
+            pnlNutTrai.Controls.AddRange(new Control[] { btnDangTai, btnLamMoi });
+
+            var lblHuongDan = new Label
+            {
+                Dock = DockStyle.Top,
+                Height = 70,
+                ForeColor = Color.DimGray,
+                Text = "Tài liệu mới ở trạng thái 'Chờ duyệt'. Sinh viên chỉ thấy tài liệu sau khi Admin duyệt.\nPDF: chọn file .pdf. Video: chọn file video hoặc dán link http(s)."
+            };
+
+            grp.Controls.Add(lblHuongDan);
+            grp.Controls.Add(pnlNutTrai);
+            grp.Controls.Add(tbl);
+
+            // ----- Danh sách bên phải -----
+            cmbLocTrangThaiTL = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 150, Margin = new Padding(0, 4, 12, 0) };
+            cmbLocTrangThaiTL.Items.AddRange(new object[] { "Tất cả", MonBUS.ChoDuyet, MonBUS.DaDuyet, MonBUS.TuChoi });
+            cmbLocTrangThaiTL.SelectedIndex = 0;
+            var pnlLoc = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 6, 0, 0) };
+            pnlLoc.Controls.Add(new Label { Text = "Trạng thái:", AutoSize = true, Margin = new Padding(0, 8, 6, 0) });
+            pnlLoc.Controls.Add(cmbLocTrangThaiTL);
+
+            lsvTaiLieu = new ListView
+            {
+                Dock = DockStyle.Fill,
+                View = View.Details,
+                FullRowSelect = true,
+                GridLines = true,
+                MultiSelect = false,
+                HideSelection = false
+            };
+            foreach (var (ten, rong) in new[] { ("Mã", 50), ("Tên tài liệu", 220), ("Môn", 140), ("Năm học", 90), ("Học kỳ", 90),
+                                                 ("Loại", 60), ("GV", 70), ("Trạng thái", 90), ("Ngày tải", 120) })
+                lsvTaiLieu.Columns.Add(ten, rong);
+
+            var btnMo = NutTL("Mở tài liệu", Color.SeaGreen);
+            var btnXoa = NutTL("Xóa", Color.Firebrick);
+            btnDuyetTL = NutTL("Duyệt", Color.ForestGreen);
+            btnTuChoiTL = NutTL("Từ chối", Color.DarkOrange);
+            var pnlNutPhai = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(10, 6, 0, 0) };
+            pnlNutPhai.Controls.AddRange(new Control[] { btnMo, btnXoa, btnDuyetTL, btnTuChoiTL });
+
+            var pnlPhai = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8, 0, 8, 0) };
+            pnlPhai.Controls.Add(lsvTaiLieu);
+            pnlPhai.Controls.Add(pnlNutPhai);
+            pnlPhai.Controls.Add(pnlLoc);
+
+            tabTaiLieu.Controls.Add(pnlPhai);
+            tabTaiLieu.Controls.Add(grp);
+            tabControl1.TabPages.Add(tabTaiLieu);
+
+            // ----- Sự kiện -----
+            btnChonFile.Click += (s, e) => ChonFileTaiLieu();
+            btnDangTai.Click += (s, e) => DangTaiTaiLieu();
+            btnLamMoi.Click += (s, e) => LamMoiFormTaiLieu();
+            cmbLocTrangThaiTL.SelectedIndexChanged += (s, e) => LoadDanhSachTaiLieu();
+            btnMo.Click += (s, e) => { if (TaiLieuDangChon() is TaiLieuDTO tl) FormSinhVien.MoTaiLieu(tl, this); };
+            lsvTaiLieu.DoubleClick += (s, e) => { if (TaiLieuDangChon() is TaiLieuDTO tl) FormSinhVien.MoTaiLieu(tl, this); };
+            btnXoa.Click += (s, e) => XoaTaiLieu();
+            btnDuyetTL.Click += (s, e) => DuyetTaiLieu(true);
+            btnTuChoiTL.Click += (s, e) => DuyetTaiLieu(false);
+            tabControl1.SelectedIndexChanged += (s, e) =>
+            {
+                if (tabControl1.SelectedTab == tabTaiLieu) { NapComboTaiLieu(); LoadDanhSachTaiLieu(); }
+            };
+        }
+
+        private static Button NutTL(string text, Color bg)
+        {
+            var b = new Button
+            {
+                Text = text,
+                Size = new Size(105, 30),
+                BackColor = bg,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Cursor = Cursors.Hand,
+                Margin = new Padding(0, 0, 8, 0)
+            };
+            b.FlatAppearance.BorderSize = 0;
+            return b;
+        }
+
+        /// <summary>Gọi trong FormGiaoVien_Load sau khi phân quyền.</summary>
+        private void PhanQuyenTaiLieu()
+        {
+            bool laAdmin = LaAdmin();
+            btnDuyetTL.Visible = laAdmin;
+            btnTuChoiTL.Visible = laAdmin;
+            CapNhatNutLuyenTap();
+        }
+
+        private void NapComboTaiLieu()
+        {
+            string monCu = (cmbMonTL.SelectedItem as MonDTO)?.MaMon ?? "";
+            cmbMonTL.DisplayMember = "TenMon";
+            cmbMonTL.Items.Clear();
+            foreach (var m in adminBUS.LayDanhSachMon()) cmbMonTL.Items.Add(m);
+            for (int i = 0; i < cmbMonTL.Items.Count; i++)
+                if (((MonDTO)cmbMonTL.Items[i]!).MaMon == monCu) cmbMonTL.SelectedIndex = i;
+            if (cmbMonTL.SelectedIndex < 0 && cmbMonTL.Items.Count > 0) cmbMonTL.SelectedIndex = 0;
+
+            string nhCu = cmbNamHocTL.Text, hkCu = cmbHocKyTL.Text;
+            cmbNamHocTL.Items.Clear();
+            foreach (var nh in adminBUS.DocDSNamHoc()) cmbNamHocTL.Items.Add(nh);
+            cmbHocKyTL.Items.Clear();
+            foreach (var hk in adminBUS.DocDSHocKy()) cmbHocKyTL.Items.Add(hk);
+            cmbNamHocTL.Text = string.IsNullOrWhiteSpace(nhCu) && cmbNamHocTL.Items.Count > 0 ? cmbNamHocTL.Items[0]!.ToString() : nhCu;
+            cmbHocKyTL.Text = string.IsNullOrWhiteSpace(hkCu) && cmbHocKyTL.Items.Count > 0 ? cmbHocKyTL.Items[0]!.ToString() : hkCu;
+        }
+
+        private void LoadDanhSachTaiLieu()
+        {
+            try
+            {
+                string tt = cmbLocTrangThaiTL.SelectedItem?.ToString() ?? "Tất cả";
+                var ds = LaAdmin() ? monbus.LayTatCaTaiLieu(tt) : monbus.LayTaiLieuCuaGV(MaNguoiDungDangNhap, tt);
+
+                lsvTaiLieu.BeginUpdate();
+                lsvTaiLieu.Items.Clear();
+                foreach (var tl in ds)
+                {
+                    var item = new ListViewItem(tl.MaTL.ToString());
+                    item.SubItems.Add(tl.TenTL);
+                    item.SubItems.Add(tl.TenMon);
+                    item.SubItems.Add(tl.NamHoc);
+                    item.SubItems.Add(tl.HocKy);
+                    item.SubItems.Add(tl.Loai);
+                    item.SubItems.Add(tl.MaGV);
+                    item.SubItems.Add(tl.TrangThai);
+                    item.SubItems.Add(tl.NgayTai.ToString("dd/MM/yyyy HH:mm"));
+                    item.ForeColor = tl.TrangThai == MonBUS.DaDuyet ? Color.DarkGreen
+                                   : tl.TrangThai == MonBUS.TuChoi ? Color.Firebrick : Color.Black;
+                    item.Tag = tl;
+                    lsvTaiLieu.Items.Add(item);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Không tải được danh sách tài liệu: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                lsvTaiLieu.EndUpdate();
+            }
+        }
+
+        private TaiLieuDTO? TaiLieuDangChon()
+        {
+            if (lsvTaiLieu.SelectedItems.Count == 0 || lsvTaiLieu.SelectedItems[0].Tag is not TaiLieuDTO tl)
+            {
+                MessageBox.Show("Vui lòng chọn một tài liệu trong danh sách!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
+            return tl;
+        }
+
+        private void ChonFileTaiLieu()
+        {
+            bool laPdf = cmbLoaiTL.SelectedItem?.ToString() == MonBUS.LoaiPDF;
+            using var ofd = new OpenFileDialog
+            {
+                Title = laPdf ? "Chọn file PDF" : "Chọn video hướng dẫn",
+                Filter = laPdf ? "PDF (*.pdf)|*.pdf" : "Video (*.mp4;*.avi;*.mkv;*.mov;*.wmv;*.webm;*.m4v)|*.mp4;*.avi;*.mkv;*.mov;*.wmv;*.webm;*.m4v"
+            };
+            if (ofd.ShowDialog() != DialogResult.OK) return;
+            txtNguonTL.Text = ofd.FileName;
+            if (string.IsNullOrWhiteSpace(txtTenTL.Text))
+                txtTenTL.Text = System.IO.Path.GetFileNameWithoutExtension(ofd.FileName);
+        }
+
+        private void DangTaiTaiLieu()
+        {
+            var mon = cmbMonTL.SelectedItem as MonDTO;
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                var res = monbus.DangTaiTaiLieu(txtTenTL.Text, mon?.MaMon ?? "", cmbNamHocTL.Text, cmbHocKyTL.Text,
+                    cmbLoaiTL.SelectedItem?.ToString() ?? "", txtNguonTL.Text, LayMaGVDangNhap());
+                Cursor = Cursors.Default;
+                MessageBox.Show(res.msg, res.ok ? "Thành công" : "Thông báo", MessageBoxButtons.OK,
+                    res.ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                if (!res.ok) return;
+                LamMoiFormTaiLieu();
+                LoadDanhSachTaiLieu();
+            }
+            catch (Exception ex)
+            {
+                Cursor = Cursors.Default;
+                MessageBox.Show("Lỗi khi đăng tải tài liệu: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void LamMoiFormTaiLieu()
+        {
+            txtTenTL.Clear();
+            txtNguonTL.Clear();
+            cmbLoaiTL.SelectedIndex = 0;
+            lsvTaiLieu.SelectedItems.Clear();
+        }
+
+        private void XoaTaiLieu()
+        {
+            if (TaiLieuDangChon() is not TaiLieuDTO tl) return;
+            if (MessageBox.Show($"Xóa tài liệu '{tl.TenTL}'?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            var res = monbus.XoaTaiLieu(tl.MaTL, LayMaGVDangNhap(), LaAdmin());
+            MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, res.ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (res.ok) LoadDanhSachTaiLieu();
+        }
+
+        private void DuyetTaiLieu(bool chapNhan)
+        {
+            if (TaiLieuDangChon() is not TaiLieuDTO tl) return;
+            var res = monbus.DuyetTaiLieu(tl.MaTL, LaAdmin(), chapNhan);
+            MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, res.ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            if (res.ok) LoadDanhSachTaiLieu();
         }
     }
 }

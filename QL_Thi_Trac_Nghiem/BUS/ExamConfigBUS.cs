@@ -237,6 +237,39 @@ namespace QL_Thi_Trac_Nghiem.BUS
             return (ok, ok ? thongBao : "Cập nhật trạng thái đề thi thất bại.");
         }
 
+        public bool LaDeLuyenTap(string maDe) => !string.IsNullOrWhiteSpace(maDe) && _dao.LaDeLuyenTap(maDe);
+
+        /// <summary>
+        /// Admin đăng tải 1 đề ĐÃ DUYỆT lên phần luyện tập. Đề vẫn giữ nguyên ở kỳ thi chính thức;
+        /// SV được luyện không giới hạn lượt, kết quả luyện tập không tính vào điểm học tập.
+        /// Gọi lại trên đề đang ở luyện tập sẽ gỡ đề khỏi phần luyện tập.
+        /// </summary>
+        public (bool ok, string msg) DangTaiHoacGoLuyenTap(string maDe, bool laAdmin)
+        {
+            if (!laAdmin)
+                return (false, "Chỉ Admin mới có quyền đăng tải đề lên phần luyện tập!");
+            if (string.IsNullOrWhiteSpace(maDe))
+                return (false, "Vui lòng chọn đề thi!");
+
+            DataRow? row = _dao.GetDeThiTheoMa(maDe);
+            if (row == null)
+                return (false, "Không tìm thấy đề thi trong hệ thống.");
+
+            if (_dao.LaDeLuyenTap(maDe))
+            {
+                bool okGo = _dao.CapNhatLuyenTap(maDe, false);
+                return (okGo, okGo ? $"Đã gỡ đề '{maDe}' khỏi phần luyện tập." : "Gỡ đề khỏi luyện tập thất bại.");
+            }
+
+            if (!LaTrangThaiDaDuyet(row["Trang_Thai"]?.ToString()))
+                return (false, "Đề thi phải được duyệt trước khi đăng tải lên phần luyện tập!");
+
+            bool ok = _dao.CapNhatLuyenTap(maDe, true);
+            return (ok, ok
+                ? $"Đã đăng tải đề '{maDe}' lên phần luyện tập. Đề vẫn giữ nguyên trong kỳ thi chính thức; sinh viên được luyện tập không giới hạn lượt."
+                : "Đăng tải lên phần luyện tập thất bại.");
+        }
+
         public List<ThongKeDeThiDTO> LayDanhSachDeThiHopLeChoSV(string kyThi, string namHoc, string monHoc)
         {
             DongBoTrangThaiDeThi();

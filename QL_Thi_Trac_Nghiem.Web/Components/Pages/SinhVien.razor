@@ -35,6 +35,10 @@
         <div class="card shadow-sm mb-4 border-success">
             <div class="card-header bg-success text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div>
+                    @if (dangLuyenTap)
+                    {
+                        <span class="badge bg-warning text-dark me-2">LUYỆN TẬP</span>
+                    }
                     <strong>Đề thi: @baiThiHienTai.MaDe</strong> - @baiThiHienTai.TenMon
                     <span class="badge bg-light text-dark ms-2">Mã bài: @baiThiHienTai.MaBT</span>
                 </div>
@@ -94,6 +98,203 @@
     }
     else
     {
+        <ul class="nav nav-tabs mb-3">
+            @foreach (var (ma, ten) in new[] { ("thi", "1. Đề thi & Lịch sử"), ("luyentap", "2. Danh sách luyện tập"), ("lichsult", "3. Lịch sử luyện tập"), ("tailieu", "4. Tài liệu học tập") })
+            {
+                <li class="nav-item">
+                    <button type="button" class="nav-link @(tabHienTai == ma ? "active fw-semibold" : "")" @onclick="() => ChonTab(ma)">@ten</button>
+                </li>
+            }
+        </ul>
+
+        @if (tabHienTai == "luyentap")
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
+                    <span>Danh sách luyện tập <small class="text-muted fw-normal">— không giới hạn số lượt, không tính vào điểm học tập</small></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="TaiLuyenTap">Tải lại</button>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Kỳ thi</label>
+                            <select class="form-select form-select-sm" @bind="locKyThiLT" @bind:after="TaiLuyenTap">
+                                <option value="Tất cả">Tất cả</option>
+                                @foreach (var kt in dsLocKyThi) { <option value="@kt">@kt</option> }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Năm học</label>
+                            <select class="form-select form-select-sm" @bind="locNamHocLT" @bind:after="TaiLuyenTap">
+                                <option value="Tất cả">Tất cả</option>
+                                @foreach (var nh in dsLocNamHoc) { <option value="@nh">@nh</option> }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Môn</label>
+                            <select class="form-select form-select-sm" @bind="locMonLT" @bind:after="TaiLuyenTap">
+                                <option value="Tất cả">Tất cả</option>
+                                @foreach (var m in dsLocMon) { <option value="@m">@m</option> }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered align-middle mb-0">
+                            <thead class="table-secondary">
+                                <tr>
+                                    <th>Mã đề</th><th>Môn học</th><th>Kỳ thi / Năm học</th>
+                                    <th class="text-center">Số câu</th><th class="text-center">Thời gian</th>
+                                    <th class="text-center">Đã luyện</th><th class="text-center">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (dsDeLuyenTap.Count == 0)
+                                {
+                                    <tr><td colspan="7" class="text-center text-muted py-3">Chưa có đề luyện tập nào.</td></tr>
+                                }
+                                @foreach (var de in dsDeLuyenTap)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@de.MaDe</td>
+                                        <td>@de.TenMon</td>
+                                        <td>@de.HocKy (@de.NamHoc)</td>
+                                        <td class="text-center">@de.SoCauHoi</td>
+                                        <td class="text-center">@de.ThoiGian phút</td>
+                                        <td class="text-center">@dsLichSuLuyenTap.Count(x => string.Equals(x.MaDe?.Trim(), de.MaDe.Trim(), StringComparison.OrdinalIgnoreCase)) lần</td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-sm btn-warning" @onclick="() => BatDauLamBai(de, true)">Luyện tập</button>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (tabHienTai == "lichsult")
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-dark text-white fw-bold">Lịch sử luyện tập</div>
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Mã bài làm</th><th>Mã đề</th><th>Môn học</th>
+                                <th class="text-center">Đúng / Sai</th><th class="text-center">Điểm</th>
+                                <th>Ngày nộp</th><th class="text-center">Chi tiết</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (dsLichSuLuyenTap.Count == 0)
+                            {
+                                <tr><td colspan="7" class="text-center text-muted py-3">Bạn chưa luyện tập lần nào.</td></tr>
+                            }
+                            @foreach (var bt in dsLichSuLuyenTap)
+                            {
+                                <tr>
+                                    <td>@bt.MaBT</td>
+                                    <td>@bt.MaDe</td>
+                                    <td>@bt.TenMon</td>
+                                    <td class="text-center">@bt.SoCauDung / @bt.SoCauSai</td>
+                                    <td class="text-center fw-bold text-primary">@bt.TongDiem.ToString("0.00")</td>
+                                    <td>@bt.ThoiGianKetThuc.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-sm btn-outline-info" @onclick="() => XemChiTietBaiLam(bt.MaBT)">Xem chi tiết</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+        else if (tabHienTai == "tailieu")
+        {
+            <div class="row g-3 mb-4">
+                <div class="col-lg-8">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-light fw-bold">Tài liệu học tập</div>
+                        <div class="card-body">
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold">Môn</label>
+                                    <select class="form-select form-select-sm" @bind="locMonTL" @bind:after="TaiTaiLieu">
+                                        <option value="Tất cả">Tất cả</option>
+                                        @foreach (var m in dsLocMon) { <option value="@m">@m</option> }
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold">Năm học</label>
+                                    <select class="form-select form-select-sm" @bind="locNamHocTL" @bind:after="TaiTaiLieu">
+                                        <option value="Tất cả">Tất cả</option>
+                                        @foreach (var nh in dsLocNamHoc) { <option value="@nh">@nh</option> }
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold">Học kỳ</label>
+                                    <select class="form-select form-select-sm" @bind="locHocKyTL" @bind:after="TaiTaiLieu">
+                                        <option value="Tất cả">Tất cả</option>
+                                        @foreach (var kt in dsLocKyThi) { <option value="@kt">@kt</option> }
+                                    </select>
+                                </div>
+                            </div>
+                            <table class="table table-bordered table-hover align-middle mb-0">
+                                <thead class="table-secondary">
+                                    <tr><th>Tên tài liệu</th><th>Môn</th><th>Năm học</th><th>Học kỳ</th><th>Loại</th><th class="text-center">Xem</th></tr>
+                                </thead>
+                                <tbody>
+                                    @if (dsTaiLieu.Count == 0)
+                                    {
+                                        <tr><td colspan="6" class="text-center text-muted py-3">Chưa có tài liệu nào được duyệt.</td></tr>
+                                    }
+                                    @foreach (var tl in dsTaiLieu)
+                                    {
+                                        <tr>
+                                            <td>@tl.TenTL</td>
+                                            <td>@tl.TenMon</td>
+                                            <td>@tl.NamHoc</td>
+                                            <td>@tl.HocKy</td>
+                                            <td><span class="badge @(tl.Loai == MonBUS.LoaiPDF ? "bg-danger" : "bg-primary")">@tl.Loai</span></td>
+                                            <td class="text-center">
+                                                <a class="btn btn-sm btn-outline-primary" target="_blank" href="@PhienDN.LinkTaiLieu(tl)">Mở</a>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="card shadow-sm border-success">
+                        <div class="card-header bg-success text-white fw-bold">
+                            Đã hoàn thành @dsKhoaHoc.Count(x => x.HoanThanh)/@dsKhoaHoc.Count khóa học
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="small text-muted p-2">
+                                Hoàn thành khóa học = đạt đủ @AdminBUS.SoHocKyYeuCau học kỳ của môn. Một học kỳ đạt khi đã thi đủ các kỳ thi chính thức của môn trong học kỳ đó và điểm học kỳ (TB điểm cao nhất từng kỳ thi) ≥ @AdminBUS.DiemDatMoiKy.ToString("0.#").
+                            </div>
+                            <table class="table table-sm table-bordered mb-0">
+                                <thead class="table-light"><tr><th>Môn</th><th class="text-center">HK đạt</th><th>Trạng thái</th></tr></thead>
+                                <tbody>
+                                    @foreach (var kh in dsKhoaHoc)
+                                    {
+                                        <tr class="@(kh.HoanThanh ? "table-success" : "")">
+                                            <td>@kh.TenMon</td>
+                                            <td class="text-center">@kh.TienDoText</td>
+                                            <td>@(kh.HoanThanh ? "Hoàn thành" : "Chưa hoàn thành")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
         <!-- DANH SÁCH ĐỀ THI CÓ THỂ LÀM -->
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-light fw-bold d-flex justify-content-between align-items-center">
@@ -229,6 +430,7 @@
                 </table>
             </div>
         </div>
+        }
 
         @if (dsChiTietXemLai.Count > 0)
         {
@@ -280,6 +482,55 @@
 
     private string thongBao = "";
     private bool laLoi = false;
+
+    // ===== Luyện tập / Tài liệu học tập / Khóa học =====
+    private readonly MonBUS _monBUS = new MonBUS();
+    private readonly AdminBUS _adminBUS = new AdminBUS();
+    private string tabHienTai = "thi";
+    private bool dangLuyenTap = false;
+    private List<ThongKeDeThiDTO> dsDeLuyenTap = new();
+    private List<BaiThiDTO> dsLichSuLuyenTap = new();
+    private List<TaiLieuDTO> dsTaiLieu = new();
+    private List<KhoaHocDTO> dsKhoaHoc = new();
+    private List<string> dsLocMon = new();
+    private string locKyThiLT = "Tất cả", locNamHocLT = "Tất cả", locMonLT = "Tất cả";
+    private string locMonTL = "Tất cả", locNamHocTL = "Tất cả", locHocKyTL = "Tất cả";
+
+    private void ChonTab(string tab)
+    {
+        tabHienTai = tab;
+        dsChiTietXemLai.Clear();
+        if (dsLocMon.Count == 0)
+        {
+            try { dsLocMon = _monBUS.DocDSMon().Select(m => m.TenMon).ToList(); } catch { }
+        }
+        if (tab == "luyentap") { TaiLichSuLuyenTap(); TaiLuyenTap(); }
+        else if (tab == "lichsult") TaiLichSuLuyenTap();
+        else if (tab == "tailieu") TaiTaiLieu();
+        else TaiDuLieuSinhVien();
+    }
+
+    private void TaiLuyenTap()
+    {
+        try { dsDeLuyenTap = _baiThiBUS.LayDanhSachDeLuyenTap(locKyThiLT, locNamHocLT, locMonLT); }
+        catch (Exception ex) { laLoi = true; thongBao = "Lỗi tải danh sách luyện tập: " + ex.Message; }
+    }
+
+    private void TaiLichSuLuyenTap()
+    {
+        try { dsLichSuLuyenTap = _baiThiBUS.LayLichSuLuyenTapSV(PhienDN.MaNguoiDung); }
+        catch (Exception ex) { laLoi = true; thongBao = "Lỗi tải lịch sử luyện tập: " + ex.Message; }
+    }
+
+    private void TaiTaiLieu()
+    {
+        try
+        {
+            dsTaiLieu = _monBUS.LayTaiLieuChoSV(locMonTL, locNamHocTL, locHocKyTL);
+            dsKhoaHoc = _adminBUS.LayTienDoKhoaHoc(PhienDN.MaNguoiDung);
+        }
+        catch (Exception ex) { laLoi = true; thongBao = "Lỗi tải tài liệu học tập: " + ex.Message; }
+    }
 
     protected override void OnInitialized()
     {
@@ -413,11 +664,11 @@
         }
     }
 
-    private void BatDauLamBai(ThongKeDeThiDTO de)
+    private void BatDauLamBai(ThongKeDeThiDTO de, bool luyenTap = false)
     {
         try
         {
-            if (KiemTraDaHoanThanhDe(de.MaDe))
+            if (!luyenTap && KiemTraDaHoanThanhDe(de.MaDe))
             {
                 laLoi = true;
                 thongBao = $"Bạn đã hoàn thành đề thi '{de.MaDe}' (mỗi sinh viên chỉ được làm 1 lần).";
@@ -439,8 +690,10 @@
                 de.ThoiGian,
                 dsCH,
                 out int conLaiGiay,
-                out bool laKhoiPhuc);
+                out bool laKhoiPhuc,
+                luyenTap ? QL_Thi_Trac_Nghiem.DAO.BaiThiDAO.LoaiLuyenTap : QL_Thi_Trac_Nghiem.DAO.BaiThiDAO.LoaiThi);
 
+            dangLuyenTap = luyenTap;
             baiThiHienTai = bt;
             dsCauHoiDangThi = dsCH;
             thoiGianConLaiGiay = conLaiGiay;
@@ -526,8 +779,17 @@
             thongBao = (hetGio ? "Hết giờ! Hệ thống đã tự động nộp bài. " : "Nộp bài thành công! ")
                        + $"Đúng {kq.SoCauDung}/{kq.SoCauDung + kq.SoCauSai} câu - Điểm: {kq.TongDiem:0.00}";
 
-            TaiLichSu();
-            TaiDanhSachDeThi();
+            if (dangLuyenTap)
+            {
+                dangLuyenTap = false;
+                ChonTab("lichsult");
+                XemChiTietBaiLam(kq.MaBT);
+            }
+            else
+            {
+                TaiLichSu();
+                TaiDanhSachDeThi();
+            }
         }
         catch (Exception ex)
         {
